@@ -337,7 +337,7 @@
     <string name="collections_pinned">পিন করা</string>
     <string name="collections_tab_all">সব</string>
     <string name="collections_your_collections">আপনার কালেকশনগুলি</string>
-    <string name="compose_about_made_with">Tapframe এবং বন্ধুদের দ্বারা ❤️ দিয়ে তৈরি</string>
+    <string name="compose_about_made_with">Fait avec ❤️ par Nawfel</string>
     <string name="compose_about_version_format">সংস্করণ %1$s (%2$s)</string>
     <string name="compose_action_off">বন্ধ</string>
     <string name="compose_action_on">চালু</string>
@@ -1693,7 +1693,7 @@
     <string name="addon_already_installed">এই অ্যাডনটি ইতিমধ্যেই ইনস্টল করা আছে।</string>
     <string name="addon_invalid_url">একটি বৈধ অ্যাডন URL লিখুন</string>
     <string name="addon_load_manifest_failed">ম্যানিফেস্ট লোড করা যায়নি</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Nawflix</string>
     <string name="auth_account_deletion_failed">অ্যাকাউন্ট ডিলিট করতে ব্যর্থ</string>
     <string name="auth_sign_in_failed">সাইন ইন ব্যর্থ হয়েছে</string>
     <string name="auth_sign_out_failed">সাইন-আউট ব্যর্থ হয়েছে</string>

@@ -1,80 +1,21 @@
-<div align="center">
+# Nawflix Desktop
 
-  <img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
+Nawflix Desktop est une version Windows expérimentale de Nawflix. Elle utilise le code de [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop) de NuvioMedia et de ses contributeurs. Nawflix est un fork indépendant, maintenu par Nawfel, sans affiliation officielle avec NuvioMedia.
 
-  <p>
-    A free, open-source media app for Windows, macOS, and Linux.
-    <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+La version Windows utilise l'interface et les fonctions de Nuvio Desktop comme base. Elle est encore en **alpha** : certaines fonctions peuvent changer ou présenter des défauts. Elle ne reprend pas à l'identique l'interface Android TV de Nawflix.
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+## Installation Windows
 
-</div>
+Téléchargez le fichier `Nawflix-Windows-x64-0.1.0-alpha.msi` dans les [Releases](https://github.com/Nawfelll/Nawflix-Desktop/releases), puis lancez-le. Windows peut afficher un avertissement pour un installateur non signé. Les données de Nawflix Desktop sont stockées dans un dossier distinct de celles de Nuvio Desktop.
 
-## ⚠️ Alpha Software - Slow Development - Testers Only
+## Compilation
 
-Nuvio Desktop is currently in alpha and is intended only for testers. It is under development and is not suitable for daily use.
+Le projet utilise Kotlin Multiplatform et Compose Desktop. Sous Windows, la compilation de l'installateur exige un JDK 17, Visual Studio C++ Build Tools, le SDK WebView2 et le runtime libmpv fourni par Git LFS. Le workflow GitHub Actions `nawflix-windows.yml` décrit la compilation reproductible.
 
-Expect breaking changes with every update. Features, settings, stored data, and compatibility may change or stop working without notice. Do not rely on this build as your primary media app, and report any issues you encounter during testing.
+Les paramètres d'authentification sont lus depuis `local.properties` au moment de la compilation. Ce fichier n'est pas publié. Les autres intégrations facultatives demandent leurs propres identifiants.
 
-## Get Nuvio Desktop
+## Crédits et licence
 
-Download the latest build from [GitHub Releases](https://github.com/NuvioMedia/NuvioDesktop/releases/latest).
+Nawflix Desktop conserve la licence [GNU GPL v3](LICENSE) du projet d'origine. Les avis de licence et les crédits de NuvioMedia et des dépendances restent dans le code et l'application. Le code source modifié de chaque installateur Nawflix est disponible sous le tag de sa release.
 
-- Windows: MSI installer
-- macOS: DMG installer
-- Linux: DEB, RPM, Flatpak, or AppImage
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioDesktop.git
-cd NuvioDesktop
-```
-
-### Run the app
-
-```bash
-./gradlew :composeApp:run
-```
-
-On Windows PowerShell:
-
-```powershell
-.\gradlew.bat :composeApp:run
-```
-
-### Package the app
-
-Build a release package for the current host:
-
-```bash
-./gradlew :composeApp:packageReleaseDistributionForCurrentOS
-```
-
-For platform-specific packaging:
-
-Windows PowerShell:
-
-```powershell
-.\gradlew.bat :composeApp:packageReleaseMsi --rerun-tasks
-```
-
-macOS:
-
-```bash
-./scripts/build-macos-release-dmgs.sh --package-only
-```
-
-Linux:
-
-```bash
-./gradlew :composeApp:packageReleaseDeb
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
-
-## License
-
-[GNU General Public License v3.0](./LICENSE)
+Ce logiciel est un client : il n'héberge ni contenu vidéo ni extension. Utilisez uniquement des sources auxquelles vous avez accès légalement.

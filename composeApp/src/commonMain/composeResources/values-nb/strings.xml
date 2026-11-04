@@ -80,7 +80,7 @@
     <string name="addons_section_overview">Oversikt</string>
     <string name="addons_summary_id_rules">%1$d ID-regler</string>
     <string name="addons_version_format">Versjon %1$s</string>
-    <string name="app_brand_name">Nuvio</string>
+    <string name="app_brand_name">Nawflix</string>
     <string name="app_exit_message">Vil du avslutte appen?</string>
     <string name="app_exit_title">Avslutt app</string>
     <string name="auth_account_deletion_failed">Konto-sletting mislyktes</string>
@@ -493,7 +493,7 @@
     <string name="community_tab_supporters">Støttespillere</string>
     <string name="community_total_commits">%1$d totale commits</string>
     <string name="community_view_supporter_membership">Vis Supporter-medlemskap</string>
-    <string name="compose_about_made_with">Laget med ❤️ av Tapframe og venner</string>
+    <string name="compose_about_made_with">Fait avec ❤️ par Nawfel</string>
     <string name="compose_about_version_format">Versjon %1$s (%2$s)</string>
     <string name="compose_action_off">Av</string>
     <string name="compose_action_on">På</string>
