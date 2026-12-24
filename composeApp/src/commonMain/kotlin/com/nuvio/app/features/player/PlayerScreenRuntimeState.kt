@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.nawflix.PlaylistChannel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -83,6 +84,9 @@ internal class PlayerScreenRuntime(
     args: PlayerScreenArgs,
 ) {
     var args by mutableStateOf(args)
+
+    /** A playlist plays like a TV channel. Fixed for the life of the player: the next pick opens another one. */
+    val onChannel: Boolean = PlaylistChannel.isShowing(args.parentMetaId, args.seasonNumber, args.episodeNumber)
 
     val title: String get() = args.title
     val profileId: Int get() = args.profileId

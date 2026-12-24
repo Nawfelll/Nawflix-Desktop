@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.PlaylistsScreen
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -191,6 +193,7 @@ internal data class AppTabActions(
     val onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     val onRequestedSettingsPageConsumed: () -> Unit = {},
     val onInitialHomeContentRendered: () -> Unit = {},
+    val onPlaylistPlay: (id: String, inOrder: Boolean) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -280,6 +283,14 @@ internal fun AppTabHost(
                     onPreviewLongClick = actions.onPosterLongClick,
                     onDownloadsClick = actions.onDownloadsClick,
                     disintegrationRequest = state.libraryDisintegrationRequest,
+                )
+            }
+
+            AppScreenTab.Playlists -> {
+                PlaylistsScreen(
+                    topPadding = state.topChromePadding ?: 24.dp,
+                    onPlay = actions.onPlaylistPlay,
+                    onTitleClick = actions.onPosterClick,
                 )
             }
 
@@ -690,7 +701,6 @@ internal fun AppLoadingContent(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             AppBrandWordmark(
-                contentDescription = stringResource(Res.string.app_brand_name),
                 modifier = Modifier
                     .fillMaxWidth(0.48f)
                     .height(44.dp),
@@ -856,6 +866,19 @@ internal fun DesktopHoverSidebar(
                     Icon(
                         painter = painterResource(Res.drawable.sidebar_library),
                         contentDescription = stringResource(Res.string.compose_nav_library),
+                        modifier = Modifier.size(DesktopSidebarIconSize),
+                        tint = color,
+                    )
+                }
+                DesktopSidebarItem(
+                    label = "Playlists",
+                    selected = selectedTab == AppScreenTab.Playlists,
+                    expanded = sidebarExpanded,
+                    onClick = { selectTab(AppScreenTab.Playlists) },
+                ) { color ->
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                        contentDescription = "Playlists",
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )

@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.isDesktop
+import com.nuvio.app.nawflix.NawflixStartup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -637,6 +639,13 @@ internal fun AppGate(
                     AppLoadingContent(modifier = Modifier.fillMaxSize())
                 }
             }
+        }
+
+        if (isDesktop) {
+            NawflixStartup(
+                ready = gateScreen != AppGateScreen.Loading.name,
+                modifier = Modifier.zIndex(NuvioTokens.Z.dialog + 1f),
+            )
         }
     }
 }

@@ -14,6 +14,7 @@ import org.gradle.jvm.tasks.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.gradle.process.ExecOperations
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -1267,6 +1268,11 @@ compose.desktop {
             ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
         jvmArgs += listOfNotNull(
             "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
+            // Without these the heap may grow to a quarter of the RAM and is never handed back to Windows.
+            "-Xms96m",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=30",
+            "-XX:G1PeriodicGCInterval=60000",
             // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the
             // bridge owns the process's GTK via initGtkEarly (skoruppa's fix).
             "-Djdk.gtk.version=0",
@@ -1349,6 +1355,29 @@ compose.desktop {
 
         buildTypes.release.proguard {
             isEnabled.set(false)
+        }
+    }
+}
+
+// jlink leaves out the class archive of the JDK, so every start had to read and check thousands of classes again.
+// startup-classes.lst names the JDK classes the app uses; a class missing from it is only loaded the slow way.
+if (isWindowsHost) {
+    tasks.withType<AbstractJLinkTask>().configureEach {
+        val classList = project.file("Configuration/startup-classes.lst")
+        inputs.file(classList)
+        doLast {
+            val runtime = (this as AbstractJLinkTask).destinationDir.get().asFile
+            val launcher = runtime.resolve("bin/java.exe")
+            File(javaHome.get(), "bin/java.exe").copyTo(launcher, overwrite = true)
+            try {
+                val dump = ProcessBuilder(launcher.path, "-Xshare:dump", "-XX:SharedClassListFile=${classList.path}")
+                    .redirectErrorStream(true)
+                    .start()
+                val output = dump.inputStream.bufferedReader().readText()
+                check(dump.waitFor() == 0) { "Could not create the class archive of the runtime:\n$output" }
+            } finally {
+                launcher.delete()
+            }
         }
     }
 }

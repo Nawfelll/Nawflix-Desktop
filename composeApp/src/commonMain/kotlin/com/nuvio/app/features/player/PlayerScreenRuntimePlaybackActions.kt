@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.nawflix.PlaylistChannel
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.tmdb.TmdbService
@@ -221,6 +222,7 @@ internal fun PlayerScreenRuntime.currentTrackingMedia(): TrackingMediaReference 
     snapshotTrackingScrobbleItemInputs().buildMedia()
 
 internal fun PlayerScreenRuntime.emitTrackingScrobbleStart() {
+    if (onChannel) return
     if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return
     if (hasRequestedScrobbleStartForCurrentItem) return
     hasRequestedScrobbleStartForCurrentItem = true
@@ -317,6 +319,7 @@ internal fun shouldUpdateTrackingScrobbleAfterSeek(
 ): Boolean = hasActiveScrobble && progressPercent >= 1f && progressPercent < 80f
 
 internal fun PlayerScreenRuntime.emitTrackingSeekScrobbleStart() {
+    if (onChannel) return
     if (isShortPlaceholderDuration(playbackSnapshot.durationMs)) return
     val mediaSnapshot = currentTrackingMedia
     val inputsSnapshot = snapshotTrackingScrobbleItemInputs()
@@ -363,6 +366,7 @@ internal suspend fun PlayerScreenRuntime.resolveParentalGuideImdbId(): String? {
 internal fun PlayerScreenRuntime.flushWatchProgress(
     scrobbleAction: TrackingScrobbleAction = TrackingScrobbleAction.STOP,
 ) {
+    if (onChannel) return
     when (scrobbleAction) {
         TrackingScrobbleAction.PAUSE -> emitTrackingScrobblePause()
         TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
@@ -375,6 +379,7 @@ internal fun PlayerScreenRuntime.flushWatchProgress(
 }
 
 internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
+    if (onChannel) return
     val shouldRestartScrobbleAfterSeek = shouldPlay || playbackSnapshot.isPlaying
     seekProgressSyncJob?.cancel()
     seekProgressSyncJob = scope.launch {
@@ -427,7 +432,21 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
     }
 }
 
+/** From here on an episode counts as watched on a playlist channel; before, it was skipped. */
+private const val ChannelWatchedThreshold = .8f
+
 internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
+    if (onChannel) {
+        // A channel keeps its own history: no resume card, nothing sent to the trackers.
+        // The next pick is drawn while this player is still closing: what it reports is not about that one.
+        if (!PlaylistChannel.isShowing(args.parentMetaId, args.seasonNumber, args.episodeNumber)) return
+        val snapshot = playbackSnapshot
+        if (snapshot.positionMs > 0L && !isShortPlaceholderDuration(snapshot.durationMs)) PlaylistChannel.onPlaying()
+        if (snapshot.durationMs > 0L && snapshot.positionMs >= snapshot.durationMs * ChannelWatchedThreshold) {
+            PlaylistChannel.onWatched()
+        }
+        return
+    }
     val now = WatchProgressClock.nowEpochMs()
     if (now - lastProgressPersistEpochMs < PlaybackProgressPersistIntervalMs) return
     lastProgressPersistEpochMs = now

@@ -160,14 +160,16 @@ object ThemeColors {
     )
 
     val Rose = ThemeColorPalette(
-        secondary = Color(0xFFD81B60),
-        secondaryVariant = Color(0xFFC2185B),
-        nativeAccentHex = "#D81B60",
-        focusRing = Color(0xFFEC407A),
-        focusBackground = Color(0xFF3D1A2D),
-        background = Color(0xFF0D0D0D),
-        backgroundElevated = Color(0xFF1A1A1A),
-        backgroundCard = Color(0xFF241A1F),
+        secondary = Color(0xFFF8CFDF),
+        secondaryVariant = Color(0xFFEFB5CC),
+        nativeAccentHex = "#F8CFDF",
+        onSecondary = Color(0xFF111216),
+        onSecondaryVariant = Color(0xFF111216),
+        focusRing = Color(0xFFF8CFDF),
+        focusBackground = Color(0xFF3A2B32),
+        background = Color(0xFF08090C),
+        backgroundElevated = Color(0xFF16171C),
+        backgroundCard = Color(0xFF221D1F),
     )
 
     val White = ThemeColorPalette(

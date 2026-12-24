@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.PlaylistChannel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -386,7 +387,7 @@ internal fun StreamDestination(
                     ),
                 ),
             )
-            if (externalPlayerSupported && playerSettings.externalPlayerEnabled) {
+            if (externalPlayerSupported && playerSettings.externalPlayerEnabled && !PlaylistChannel.isShowingVideo(effectiveVideoId)) {
                 openExternalPlayback(playerLaunch)
                 StreamsRepository.cancelLoading()
                 StreamsRepository.setOverlayVisible(false)
@@ -403,6 +404,7 @@ internal fun StreamDestination(
         }
     }
 
+    val onChannel = remember(route.launchId, effectiveVideoId) { PlaylistChannel.isShowingVideo(effectiveVideoId) }
     val streamsUiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
     val expectedStreamsRequestToken = StreamsRepository.requestToken(
         type = launch.type,
@@ -557,7 +559,7 @@ internal fun StreamDestination(
             sourceFilename = stream.behaviorHints.filename,
             stream = stream,
         )
-        if (externalPlayerSupported && playerSettings.externalPlayerEnabled && stream.serverTarget == null) {
+        if (externalPlayerSupported && playerSettings.externalPlayerEnabled && stream.serverTarget == null && !onChannel) {
             openExternalPlayback(playerLaunch)
             StreamsRepository.consumeAutoPlay()
             StreamsRepository.cancelLoading()
@@ -569,6 +571,23 @@ internal fun StreamDestination(
         val launchId = PlayerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
+        }
+    }
+
+    // No source for this episode: a channel moves on instead of showing a list.
+    LaunchedEffect(
+        onChannel,
+        streamsUiState.requestToken,
+        streamsUiState.autoPlayDecided,
+        streamsUiState.isDirectAutoPlayFlow,
+        autoPlayHandled,
+    ) {
+        if (
+            onChannel && !autoPlayHandled && !reuseNavigated &&
+            streamsUiState.requestToken == expectedStreamsRequestToken &&
+            streamsUiState.autoPlayDecided && !streamsUiState.isDirectAutoPlayFlow
+        ) {
+            PlaylistChannel.advance(failed = true)
         }
     }
 

@@ -90,7 +90,6 @@ internal fun MemberBrandWordmark(
     ) {
         AppBrandWordmark(
             modifier = Modifier.height(height),
-            contentDescription = contentDescription,
         )
         val tier = access.tier
         AnimatedVisibility(

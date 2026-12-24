@@ -1,0 +1,179 @@
+package com.nuvio.app.nawflix
+
+import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.watchprogress.WatchProgressClock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
+
+/** What the channel puts on next. */
+data class ChannelPick(
+    val title: PlaylistItem,
+    val meta: MetaDetails,
+    val videoId: String,
+    val season: Int?,
+    val episode: Int?,
+    val episodeName: String?,
+    val thumbnail: String?,
+) {
+    val episodeKey: String
+        get() = if (episode == null) PlaylistDraw.MOVIE_KEY else PlaylistDraw.episodeKey(season, episode)
+}
+
+/**
+ * Plays a playlist like a TV channel, one episode after another, until the user leaves. The series is always
+ * random. Its episode is random too, or the next one of that series when the channel plays in order.
+ * It keeps its own history: the regular watch progress of a series is never touched.
+ */
+object PlaylistChannel {
+    private class Session(val playlistId: String, val inOrder: Boolean) {
+        @Volatile var pick: ChannelPick? = null
+        @Volatile var recorded = false
+        @Volatile var failures = 0
+
+        /** Where each series stands, ahead of what is written to disk. */
+        @Volatile var watchedInOrder: Map<String, String> = emptyMap()
+
+        /** Episodes given up for this session only: they could not play, or were zapped with nothing else to show. */
+        @Volatile private var passed: Map<String, Set<String>> = emptyMap()
+
+        fun pass(pick: ChannelPick) {
+            passed = passed + (pick.title.key to passedOf(pick.title.key) + pick.episodeKey)
+        }
+
+        fun passedOf(titleKey: String): Set<String> = passed[titleKey].orEmpty()
+    }
+
+    private const val META_TIMEOUT_MS = 15_000L
+    private const val MAX_FAILURES = 5
+
+    @Volatile
+    private var session: Session? = null
+
+    /** Replaced by tests. */
+    internal var readMeta: suspend (PlaylistItem) -> MetaDetails? = { MetaDetailsRepository.fetch(it.type, it.id) }
+
+    /** Set by the app: opens what comes next. True when the current pick could not be played. */
+    @Volatile
+    var onAdvance: ((failed: Boolean) -> Unit)? = null
+
+    val active: Boolean get() = session != null
+
+    fun advance(failed: Boolean = false) {
+        onAdvance?.invoke(failed)
+    }
+
+    fun isShowingVideo(videoId: String?): Boolean = videoId != null && session?.pick?.videoId == videoId
+
+    /** True when the channel is showing this title now. */
+    fun isShowing(parentMetaId: String?, season: Int?, episode: Int?): Boolean {
+        val pick = session?.pick ?: return false
+        return parentMetaId != null && pick.meta.id == parentMetaId && pick.season == season && pick.episode == episode
+    }
+
+    /** Starts the channel. Null when nothing in the playlist can be played, or when it was stopped meanwhile. */
+    suspend fun start(playlistId: String, inOrder: Boolean = false): ChannelPick? {
+        val started = Session(playlistId, inOrder)
+        session = started
+        return draw(started)
+    }
+
+    suspend fun next(): ChannelPick? = session?.let { draw(it) }
+
+    /** The last pick could not be played. Null once too many in a row failed. */
+    suspend fun nextAfterFailure(): ChannelPick? {
+        val current = session ?: return null
+        current.failures++
+        current.pick?.let(current::pass)
+        return if (current.failures >= MAX_FAILURES) null else draw(current)
+    }
+
+    /** The current pick was watched far enough to count: it will come back less often. */
+    fun onWatched() {
+        val current = session ?: return
+        val pick = current.pick ?: return
+        if (current.recorded) return
+        current.recorded = true
+        PlaylistRepository.recordWatched(pick.title.key, pick.episodeKey, WatchProgressClock.nowEpochMs())
+        if (current.inOrder && pick.episode != null) {
+            current.watchedInOrder = current.watchedInOrder + (pick.title.key to pick.episodeKey)
+            PlaylistRepository.recordInOrder(pick.title.key, pick.episodeKey)
+        }
+    }
+
+    /** The current pick really plays, so earlier failures no longer matter. */
+    fun onPlaying() {
+        session?.failures = 0
+    }
+
+    fun stop() {
+        session = null
+    }
+
+    private suspend fun draw(current: Session): ChannelPick? = withContext(Dispatchers.Default) {
+        PlaylistRepository.ensureLoaded()
+        val history = PlaylistRepository.history()
+        val order = if (current.inOrder) PlaylistRepository.lastInOrder() + current.watchedInOrder else emptyMap()
+        val now = WatchProgressClock.nowEpochMs()
+        val last = current.pick
+        // The film that was just on is left out unless nothing else plays. In order, so is a series the user
+        // zapped away from: it comes back later, on that same episode.
+        val asideKey = last?.takeIf { it.episode == null || (current.inOrder && !current.recorded) }?.title?.key
+        val (aside, others) = PlaylistRepository.playlists.value.titlesOf(current.playlistId).partition { it.key == asideKey }
+        for (titles in listOf(others, aside)) {
+            if (titles === aside && last != null && !current.recorded) current.pass(last)
+            val candidates = titles.toMutableList()
+            while (candidates.isNotEmpty()) {
+                val title = PlaylistDraw.title(candidates, history, now) ?: break
+                val pick = meta(title)?.let { pickFrom(current, title, it, history[title.key].orEmpty(), order[title.key], now) }
+                if (session !== current) return@withContext null
+                if (pick != null) {
+                    current.recorded = false
+                    current.pick = pick
+                    return@withContext pick
+                }
+                candidates.remove(title)
+            }
+        }
+        null
+    }
+    private fun pickFrom(
+        current: Session,
+        title: PlaylistItem,
+        meta: MetaDetails,
+        plays: List<PlaylistPlay>,
+        lastInOrder: String?,
+        now: Long,
+    ): ChannelPick? {
+        if (title.isMovie) {
+            return ChannelPick(title, meta, meta.defaultVideoId ?: meta.id, null, null, null, null)
+        }
+        val video = if (current.inOrder) {
+            PlaylistDraw.nextInOrder(meta.videos, title.hiddenSeasons, lastInOrder, current.passedOf(title.key))
+        } else {
+            val justOn = current.pick?.takeIf { it.title.key == title.key }?.episodeKey
+            PlaylistDraw.episode(meta.videos, plays, justOn, now, hiddenSeasons = title.hiddenSeasons)
+        } ?: return null
+        return ChannelPick(title, meta, video.id, video.season, video.episode, video.title, video.thumbnail)
+    }
+
+    /** Seasons of a series with their number of episodes, or null when the series cannot be read. */
+    suspend fun seasons(title: PlaylistItem): Map<Int, Int>? = withContext(Dispatchers.Default) {
+        meta(title)?.let { meta ->
+            PlaylistDraw.pool(meta.videos).mapNotNull { it.season }.groupingBy { it }.eachCount().toList().sortedBy { it.first }.toMap()
+        }
+    }
+
+    private suspend fun meta(title: PlaylistItem): MetaDetails? = withTimeoutOrNull(META_TIMEOUT_MS) {
+        try {
+            readMeta(title)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            null
+        }
+    }
+}

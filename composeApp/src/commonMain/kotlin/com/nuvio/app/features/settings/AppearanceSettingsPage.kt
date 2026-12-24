@@ -30,7 +30,9 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.labelRes
+import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
+import com.nuvio.app.nawflix.Nawflix
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cd_selected
@@ -89,6 +91,20 @@ internal fun LazyListScope.appearanceSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = onAmoledToggle,
                 )
+                if (isDesktop) {
+                    var sounds by remember { mutableStateOf(Nawflix.platform.soundsEnabled) }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Sons de l’interface",
+                        description = "Sons discrets de navigation, de validation et de retour, et son de démarrage.",
+                        checked = sounds,
+                        isTablet = isTablet,
+                        onCheckedChange = {
+                            Nawflix.platform.soundsEnabled = it
+                            sounds = it
+                        },
+                    )
+                }
                 if (AppIconPlatform.isSupported) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(

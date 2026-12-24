@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.PlaylistChannel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -62,7 +63,8 @@ internal fun PlayerDestination(
         { handler: (() -> Unit)? -> onSystemBackHandlerChanged(route, handler) }
     }
     LaunchedEffect(launch.videoId) {
-        launch.videoId?.let { ResumePromptRepository.markPlayerEntered(it) }
+        // A channel never asks to be resumed.
+        launch.videoId?.takeUnless(PlaylistChannel::isShowingVideo)?.let { ResumePromptRepository.markPlayerEntered(it) }
     }
     PlayerScreen(
         profileId = launch.profileId,

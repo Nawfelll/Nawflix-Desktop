@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -141,7 +142,7 @@ internal fun MainTabsDestination(
         }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
-        val floatingNavigationItems = listOf(
+        val floatingNavigationItems = listOfNotNull(
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Home,
                 onClick = { onTabSelected(AppScreenTab.Home) },
@@ -160,6 +161,16 @@ internal fun MainTabsDestination(
                 drawable = Res.drawable.sidebar_library,
                 label = stringResource(Res.string.compose_nav_library),
             ),
+            if (isDesktop) {
+                FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Playlists,
+                    onClick = { onTabSelected(AppScreenTab.Playlists) },
+                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    label = "Playlists",
+                )
+            } else {
+                null
+            },
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Settings,
                 onClick = { onTabSelected(AppScreenTab.Settings) },

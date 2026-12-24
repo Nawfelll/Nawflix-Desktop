@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
+import com.nuvio.app.nawflix.PlaylistChannel
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -582,6 +584,9 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
     }
 }
 
+/** Long enough to read what went wrong before the channel moves on. */
+private const val ChannelErrorDelayMs = 2_000L
+
 @Composable
 private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
     val networkCondition = rememberNetworkCondition()
@@ -816,7 +821,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         watchProgressUiState.entries,
         watchedUiState.watchedKeys,
     ) {
-        if (!isSeries || playerMetaVideos.isEmpty()) {
+        if (onChannel || !isSeries || playerMetaVideos.isEmpty()) {
             nextEpisodeInfo = null
             return@LaunchedEffect
         }
@@ -872,6 +877,19 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
                 } else null,
             )
         } else null
+    }
+
+    if (onChannel) {
+        LaunchedEffect(playbackSnapshot.isEnded) {
+            if (playbackSnapshot.isEnded) {
+                PlaylistChannel.advance(failed = isShortPlaceholderDuration(playbackSnapshot.durationMs))
+            }
+        }
+        LaunchedEffect(errorMessage) {
+            if (errorMessage == null) return@LaunchedEffect
+            delay(ChannelErrorDelayMs)
+            PlaylistChannel.advance(failed = true)
+        }
     }
 
     LaunchedEffect(playbackSnapshot.isEnded) {

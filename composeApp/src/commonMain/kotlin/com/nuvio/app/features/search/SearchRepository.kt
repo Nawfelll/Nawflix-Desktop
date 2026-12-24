@@ -1,5 +1,10 @@
 package com.nuvio.app.features.search
 
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import com.nuvio.app.features.home.stableKey
+import com.nuvio.app.features.addons.AddonRepository
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.features.addons.AddonCatalog
@@ -219,6 +224,26 @@ object SearchRepository {
                 errorMessage = if (allFailed) firstFailure else null,
             )
         }
+    }
+
+    /** One-off search for the playlist picker: the Search tab keeps its own results. */
+    suspend fun searchTitles(query: String): List<MetaPreview> = coroutineScope {
+        val addons = AddonRepository.uiState.value.addons.enabledAddons().filter { it.manifest != null }
+        buildSearchRequests(addons = addons, query = query)
+            .map { request ->
+                async(Dispatchers.Default) {
+                    try {
+                        request.toSection(forceRefresh = false).items
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Throwable) {
+                        emptyList()
+                    }
+                }
+            }
+            .awaitAll()
+            .flatten()
+            .distinctBy { it.stableKey() }
     }
 
     fun clear() {

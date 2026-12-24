@@ -1,5 +1,8 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.UiSounds
+import com.nuvio.app.nawflix.Nawflix
+import com.nuvio.app.nawflix.DesktopNawflixPlatform
 import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -47,7 +50,7 @@ import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
 import javax.swing.JComponent
 
-private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
+private val NuvioDesktopNativeBackground = AwtColor(0x08, 0x09, 0x0C)
 private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -58,6 +61,8 @@ fun main(args: Array<String>) {
         runCatching { NativePlayerBridge.initGtkEarly() }
     }
     applyDesktopRendererPreference()
+    Nawflix.platform = DesktopNawflixPlatform
+    UiSounds.warmUp()
     SentryInitializer.start()
     configureDesktopQuickJsLibrary()
     configureDesktopChrome()

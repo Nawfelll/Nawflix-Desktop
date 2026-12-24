@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.nawflix.PlaylistChannel
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.addons.AddonRepository
@@ -107,7 +108,13 @@ object StreamsRepository {
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
-        val autoPlayMode = playerSettings.streamAutoPlayMode
+        // A playlist plays like a TV channel: pick a source without asking.
+        val isChannel = !manualSelection && PlaylistChannel.isShowingVideo(videoId)
+        val autoPlayMode = if (isChannel && !StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettings)) {
+            StreamAutoPlayMode.FIRST_STREAM
+        } else {
+            playerSettings.streamAutoPlayMode
+        }
         val isAutoPlayEnabled = !manualSelection && autoPlayMode != StreamAutoPlayMode.MANUAL &&
             !(autoPlayMode == StreamAutoPlayMode.REGEX_MATCH &&
                 !StreamAutoPlayPolicy.isRegexSelectionConfigured(playerSettings.streamAutoPlayRegex))

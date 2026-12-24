@@ -1,5 +1,13 @@
 package com.nuvio.app
 
+import kotlinx.coroutines.Job
+import com.nuvio.app.nawflix.toPlaylistItem
+import com.nuvio.app.nawflix.fitsPlaylist
+import com.nuvio.app.nawflix.PlaylistItem
+import com.nuvio.app.nawflix.PlaylistChannel
+import com.nuvio.app.nawflix.ChannelPick
+import com.nuvio.app.nawflix.AddToPlaylistDialog
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
@@ -289,7 +297,8 @@ internal fun MainAppContent(
         }.collectAsStateWithLifecycle()
         val liquidGlassNativeTabBarSupported = remember { isLiquidGlassNativeTabBarSupported() }
         var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
-        var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
+        var playlistCandidate by remember { mutableStateOf<PlaylistItem?>(null) }
+    var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
         var selectedPosterAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val posterOverlayHazeState = rememberHazeState()
         var selectedContinueWatchingForActions by remember { mutableStateOf<ContinueWatchingItem?>(null) }
@@ -434,6 +443,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
+            AppScreenTab.Playlists -> Unit
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -1062,6 +1072,74 @@ internal fun MainAppContent(
             )
         }
 
+        var channelJob by remember { mutableStateOf<Job?>(null) }
+
+        fun openChannelPick(pick: ChannelPick) {
+            launchPlaybackWithDownloadPreference(
+                type = pick.meta.type,
+                videoId = pick.videoId,
+                parentMetaId = pick.meta.id,
+                parentMetaType = pick.meta.type,
+                title = pick.meta.name,
+                logo = pick.meta.logo,
+                poster = pick.meta.poster,
+                background = pick.meta.background,
+                seasonNumber = pick.season,
+                episodeNumber = pick.episode,
+                episodeTitle = pick.episodeName,
+                episodeThumbnail = pick.thumbnail,
+                pauseDescription = pick.meta.description,
+                resumePositionMs = null,
+                resumeProgressFraction = null,
+                manualSelection = false,
+                startFromBeginning = true,
+            )
+        }
+
+        fun startChannel(playlistId: String, inOrder: Boolean) {
+            channelJob?.cancel()
+            val from = navController.currentRoute
+            channelJob = coroutineScope.launch {
+                val pick = PlaylistChannel.start(playlistId, inOrder)
+                when {
+                    navController.currentRoute != from -> PlaylistChannel.stop()
+                    pick != null -> openChannelPick(pick)
+                    else -> {
+                        PlaylistChannel.stop()
+                        NuvioToastController.show("Rien à lancer dans cette playlist pour le moment")
+                    }
+                }
+            }
+        }
+
+        // What is on now stays on screen until the next pick is known, then the two swap at once.
+        fun advanceChannel(failed: Boolean) {
+            if (channelJob?.isActive == true) return
+            val from = navController.currentRoute
+            if (from !is StreamRoute && from !is PlayerRoute) return
+            channelJob = coroutineScope.launch {
+                val pick = if (failed) PlaylistChannel.nextAfterFailure() else PlaylistChannel.next()
+                if (navController.currentRoute != from) return@launch
+                navController.popBackStack()
+                if (pick != null) {
+                    openChannelPick(pick)
+                } else {
+                    PlaylistChannel.stop()
+                    NuvioToastController.show("La playlist s'arrête : aucune source ne répond")
+                }
+            }
+        }
+        val latestAdvance by rememberUpdatedState(::advanceChannel)
+        DisposableEffect(Unit) {
+            PlaylistChannel.onAdvance = { failed -> coroutineScope.launch { latestAdvance(failed) } }
+            onDispose { PlaylistChannel.onAdvance = null }
+        }
+        // Leaving the player switches the channel off.
+        LaunchedEffect(currentRoute) {
+            val playing = currentRoute is StreamRoute || currentRoute is PlayerRoute
+            if (!playing && channelJob?.isActive != true) PlaylistChannel.stop()
+        }
+
         fun openPartyMedia(media: PartyMedia) {
             if (navController.currentRoute is PlayerRoute) navController.popBackStack()
             val resumePositionMs = PartyRepository.playback.value
@@ -1418,6 +1496,7 @@ internal fun MainAppContent(
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
                                 onPosterClick = navController::openPreview,
+                                onPlaylistPlay = ::startChannel,
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
@@ -1788,6 +1867,8 @@ internal fun MainAppContent(
             }
             }
 
+            playlistCandidate?.let { item -> AddToPlaylistDialog(item) { playlistCandidate = null } }
+
             selectedPosterActionTarget?.let { posterActionTarget ->
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
@@ -1941,7 +2022,17 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ),
+                        ) + if (isDesktop && preview.fitsPlaylist) {
+                            listOf(
+                                PosterZoomOverlayAction(
+                                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                    label = "Ajouter à une playlist",
+                                    onSelected = { playlistCandidate = preview.toPlaylistItem() },
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
                             selectedPosterActionTarget = null

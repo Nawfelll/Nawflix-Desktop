@@ -1,5 +1,8 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.isDesktop
+import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.core.ui.AppTheme
 import com.nuvio.app.core.ui.CustomThemeColors
 import com.nuvio.app.core.ui.NativeTabBridge
@@ -20,7 +23,7 @@ object ThemeSettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _selectedThemePreference = MutableStateFlow<AppTheme?>(null)
     val selectedThemePreference: StateFlow<AppTheme?> = _selectedThemePreference.asStateFlow()
-    private val _selectedTheme = MutableStateFlow(AppTheme.WHITE)
+    private val _selectedTheme = MutableStateFlow(AppTheme.ROSE)
     val selectedTheme: StateFlow<AppTheme> = _selectedTheme.asStateFlow()
 
     private val _customThemePreference = MutableStateFlow(CustomThemeColors.Default)
@@ -62,13 +65,13 @@ object ThemeSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         _selectedThemePreference.value = null
-        _selectedTheme.value = AppTheme.WHITE
+        _selectedTheme.value = AppTheme.ROSE
         _customThemePreference.value = CustomThemeColors.Default
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
         _amoledEnabled.value = false
         _liquidGlassNativeTabBarEnabled.value = false
         _desktopNavigationLayout.value = DesktopNavigationLayout.Default
-        NativeTabBridge.publishAccentColor(ThemeColors.White.nativeAccentHex)
+        NativeTabBridge.publishAccentColor(ThemeColors.Rose.nativeAccentHex)
         NativeTabBridge.publishLiquidGlassEnabled(false)
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
@@ -87,7 +90,9 @@ object ThemeSettingsRepository {
         } else {
             null
         }
-        _selectedThemePreference.value = theme
+        // V2 starts in pink for everyone: an older theme, saved here or synced, only counts once a colour was picked in V2.
+        val pickedInV2 = !isDesktop || Nawflix.platform.load(pickedThemeKey()) != null
+        _selectedThemePreference.value = if (pickedInV2) theme else AppTheme.ROSE
         _customThemePreference.value = CustomThemeColors.decode(ThemeSettingsStorage.loadCustomThemeColors())
         applyEffectiveTheme()
         _amoledEnabled.value = ThemeSettingsStorage.loadAmoledEnabled() ?: false
@@ -110,6 +115,7 @@ object ThemeSettingsRepository {
         if (theme !in availableAppThemes(access.entitlements)) return
         if (_selectedThemePreference.value == theme) return
         _selectedThemePreference.value = theme
+        rememberPickedTheme()
         ThemeSettingsStorage.saveSelectedTheme(theme.name)
         applyEffectiveTheme()
     }
@@ -119,6 +125,7 @@ object ThemeSettingsRepository {
         val access = MemberAccessRepository.access.value
         val selectedColors = resolveCustomThemeColors(colors, access.tier)
         ThemeSettingsStorage.saveCustomThemeColors(selectedColors.encode())
+        rememberPickedTheme()
         ThemeSettingsStorage.saveSelectedTheme(AppTheme.CUSTOM.name)
         _customThemePreference.value = selectedColors
         _selectedThemePreference.value = AppTheme.CUSTOM
@@ -167,6 +174,12 @@ object ThemeSettingsRepository {
         if (_navBarGlowEnabled.value == enabled) return
         _navBarGlowEnabled.value = enabled
         ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
+    }
+
+    private fun pickedThemeKey() = "theme_picked_${ProfileRepository.activeProfileId}"
+
+    private fun rememberPickedTheme() {
+        if (isDesktop) Nawflix.platform.save(pickedThemeKey(), "true")
     }
 
     private fun observeMembership() {
