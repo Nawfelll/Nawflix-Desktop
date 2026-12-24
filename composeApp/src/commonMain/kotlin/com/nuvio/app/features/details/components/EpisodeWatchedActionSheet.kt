@@ -46,6 +46,7 @@ fun EpisodeWatchedActionSheet(
     onToggleSeasonWatched: () -> Unit,
     showPlayManually: Boolean = false,
     onPlayManually: (() -> Unit)? = null,
+    onResumeFromHere: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
@@ -112,6 +113,18 @@ fun EpisodeWatchedActionSheet(
                     }
                 },
             )
+            if (onResumeFromHere != null) {
+                NuvioBottomSheetActionRow(
+                    icon = Icons.Default.PlayArrow,
+                    title = stringResource(Res.string.episode_resume_from_here),
+                    onClick = {
+                        onResumeFromHere()
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
+                    },
+                )
+            }
             if (showPlayManually && onPlayManually != null) {
                 NuvioBottomSheetActionRow(
                     icon = Icons.Default.PlayArrow,

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.nawflix.PlaylistChannel
+import com.nuvio.app.nawflix.SeriesPlaces
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -522,7 +523,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         skipPromptEndMs = nativeSkipAction?.targetMs?.coerceAtLeast(0L) ?: 0L,
         skipPromptDismissed = skipIntervalDismissed,
         nextEpisodeVisible = nextEpisodeForControls != null && !playerControlsLocked,
-        nextEpisodeHeaderLabel = if (onChannel) "Zapper" else stringResource(Res.string.player_next_episode),
+        nextEpisodeHeaderLabel = if (onChannel) stringResource(Res.string.playlist_other_episode) else stringResource(Res.string.player_next_episode),
         nextEpisodeTitle = nextEpisodeForControls?.let {
             stringResource(
                 Res.string.compose_player_episode_title_format,
@@ -540,6 +541,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             stringResource(Res.string.player_next_episode_unaired)
         },
         nextEpisodePlayable = onChannel || nextEpisodeInfo?.hasAired == true,
+        zapLabel = stringResource(Res.string.player_zap),
     )
     val gestureCallbacks = rememberSurfaceGestureCallbacks()
     val fold = LocalFold.current?.takeIf { !isInPip }
@@ -1144,6 +1146,18 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
                 PlaylistChannel.advance()
             } else if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
                 if (!partyBlocksControl()) playNextEpisode()
+            }
+        }
+        // Next goes on without judging the episode; this one drops it for good.
+        "zapEpisode" -> {
+            if (onChannel) {
+                PlaylistChannel.onZapped()
+                PlaylistChannel.advance()
+            } else if (nextEpisodeInfo?.hasAired == true && !nextEpisodeAutoPlaySearching && nextEpisodeAutoPlayCountdown == null) {
+                if (!partyBlocksControl()) {
+                    SeriesPlaces.zap(parentMetaType, parentMetaId, playerMetaVideos, activeSeasonNumber, activeEpisodeNumber)
+                    playNextEpisode()
+                }
             }
         }
         "enableP2pForPlayerControls" -> enableP2pForPlayerControls()

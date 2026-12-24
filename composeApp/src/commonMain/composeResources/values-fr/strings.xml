@@ -1448,6 +1448,10 @@
     <string name="custom_theme_save">Enregistrer le thème</string>
     <string name="custom_theme_preview">Aperçu</string>
     <string name="custom_theme_preview_accent">Votre couleur d’accentuation</string>
+    <string name="player_zap">Zapper</string>
+    <string name="playlist_other_episode">Autre épisode</string>
+    <string name="episode_resume_from_here">Reprendre à partir d’ici</string>
+    <string name="episode_resume_from_here_done">La suite reprend maintenant à S%1$d E%2$d</string>
     <string name="player_next_episode">Épisode suivant</string>
     <string name="player_next_episode_finding_source">Recherche de la source…</string>
     <string name="player_next_episode_playing_via_countdown">Lecture via %1$s dans %2$ds…</string>

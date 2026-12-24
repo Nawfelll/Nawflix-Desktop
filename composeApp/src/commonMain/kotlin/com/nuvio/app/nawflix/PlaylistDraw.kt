@@ -85,12 +85,8 @@ object PlaylistDraw {
         passed: Set<String> = emptySet(),
     ): MetaVideo? {
         val inOrder = pool(videos, hiddenSeasons).sortedWith(compareBy({ it.season }, { it.episode }))
-        val last = lastKey?.split(':')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }
-        val (after, before) = inOrder.partition {
-            val season = it.season ?: 0
-            last == null || season > last[0] || (season == last[0] && (it.episode ?: 0) > last[1])
-        }
-        val upcoming = after + before
+        val next = SeriesOrder.nextIndex(inOrder, lastKey)
+        val upcoming = inOrder.drop(next) + inOrder.take(next)
         return upcoming.firstOrNull { episodeKey(it.season, it.episode) !in passed } ?: upcoming.firstOrNull()
     }
 

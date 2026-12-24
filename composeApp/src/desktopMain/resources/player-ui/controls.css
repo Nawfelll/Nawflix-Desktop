@@ -927,6 +927,7 @@ button:disabled {
 .player.pip-mode [data-command="sources"],
 .player.pip-mode [data-command="episodes"],
 .player.pip-mode [data-command="playNextEpisode"],
+.player.pip-mode [data-command="zapEpisode"],
 .player.pip-mode .next-episode-card,
 .player.pip-mode .skip-prompt,
 .player.pip-mode .parental-guide,
@@ -2007,6 +2008,35 @@ button:disabled {
     clip: rect(0 0 0 0);
     white-space: nowrap;
     border: 0;
+  }
+
+  /* Unlike "next episode", it says its name: it drops the episode for good. */
+  .action.zap-action {
+    width: auto;
+    height: 40px;
+    min-height: 40px;
+    display: flex;
+    gap: 8px;
+    padding: 0 16px;
+    background: rgba(255, 255, 255, .16);
+  }
+
+  .action.zap-action[hidden] {
+    display: none;
+  }
+
+  .action.zap-action svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .action.zap-action span {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    clip: auto;
+    font-size: 14px;
   }
 
   .action:hover {

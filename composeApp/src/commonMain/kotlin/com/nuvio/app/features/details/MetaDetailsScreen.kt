@@ -175,6 +175,10 @@ import com.nuvio.app.isDesktop
 import com.kmpalette.rememberDominantColorState
 import com.kmpalette.extensions.painter.rememberPainterDominantColorState
 import kotlinx.coroutines.delay
+import com.nuvio.app.nawflix.PlaylistRepository
+import com.nuvio.app.nawflix.SeriesPlaces
+import com.nuvio.app.nawflix.placePrimaryAction
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
@@ -652,7 +656,21 @@ fun MetaDetailsScreen(
                     meta.type.lowercase() in setOf("series", "tv", "show", "tvshow") &&
                     (shuffleSettings.enabled || hasShuffleEpisodes)
                 val saveShuffle = rememberShuffleSave(meta.id, shuffleProfileId, shuffleSettings)
-                val seriesAction = remember(watchProgressUiState.entries, watchedUiState.items, meta, todayIsoDate, cwPrefs.upNextFromFurthestEpisode, watchedUiState.watchedKeys, shuffleSettings, shuffleVisit, shuffleProfileId) {
+                val seriesPlaces by PlaylistRepository.places.collectAsStateWithLifecycle()
+                val placeKey = SeriesPlaces.titleKey(meta.type, meta.id)
+                val seriesPlace = remember(seriesPlaces[placeKey], meta, watchProgressUiState.entries, watchedUiState.items) {
+                    if (meta.videos.isEmpty()) null else SeriesPlaces.placeOf(
+                        type = meta.type,
+                        id = meta.id,
+                        videos = meta.videos,
+                        entries = watchProgressUiState.entries,
+                        watchedItems = watchedUiState.items,
+                    )
+                }
+                LaunchedEffect(placeKey, seriesPlace) {
+                    seriesPlace?.let { PlaylistRepository.savePlace(placeKey, it) }
+                }
+                val seriesAction = remember(watchProgressUiState.entries, watchedUiState.items, meta, todayIsoDate, cwPrefs.upNextFromFurthestEpisode, watchedUiState.watchedKeys, shuffleSettings, shuffleVisit, shuffleProfileId, seriesPlace) {
                     if (shuffleSettings.enabled) meta.shufflePrimaryAction(
                         profileId = shuffleProfileId,
                         settings = shuffleSettings,
@@ -661,7 +679,7 @@ fun MetaDetailsScreen(
                         visit = shuffleVisit,
                     ) else {
                         EpisodeShuffleRepository.shuffle.clearSelection(shuffleProfileId, meta.id, ShuffleSurface.DETAIL)
-                        meta.seriesPrimaryAction(
+                        seriesPlace?.let { meta.placePrimaryAction(it, watchProgressUiState.entries) } ?: meta.seriesPrimaryAction(
                             entries = watchProgressUiState.entries,
                             watchedItems = watchedUiState.items,
                             todayIsoDate = todayIsoDate,
@@ -1750,6 +1768,7 @@ fun MetaDetailsScreen(
                                 onPlayManually = {
                                     onEpisodeManualPlayClick(selectedEpisode)
                                 },
+                                onResumeFromHere = resumeFromEpisode(meta, selectedEpisode, detailsScope),
                             )
                         }
 
@@ -2076,6 +2095,15 @@ fun MetaDetailsScreen(
                             },
                         ),
                     )
+                    resumeFromEpisode(meta, selectedEpisode, detailsScope)?.let { resumeFrom ->
+                        add(
+                            PosterZoomOverlayAction(
+                                icon = Icons.Default.PlayArrow,
+                                label = stringResource(Res.string.episode_resume_from_here),
+                                onSelected = resumeFrom,
+                            ),
+                        )
+                    }
                     if (onPlayManually != null && StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettingsUiState)) {
                         add(
                             PosterZoomOverlayAction(
@@ -2839,4 +2867,14 @@ private fun Color.blendTowards(target: Color, fraction: Float): Color {
         blue = blue + (target.blue - blue) * clamped,
         alpha = alpha + (target.alpha - alpha) * clamped,
     )
+}
+
+/** Puts the series back on this episode, for its page and for the playlists played in order. Null for a special. */
+private fun resumeFromEpisode(meta: MetaDetails, video: MetaVideo, scope: CoroutineScope): (() -> Unit)? {
+    val season = video.season?.takeIf { it > 0 } ?: return null
+    val episode = video.episode ?: return null
+    return {
+        SeriesPlaces.resumeFrom(meta.type, meta.id, season, episode)
+        scope.launch { NuvioToastController.show(getString(Res.string.episode_resume_from_here_done, season, episode)) }
+    }
 }

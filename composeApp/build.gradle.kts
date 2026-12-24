@@ -897,6 +897,11 @@ val buildWindowsPlayerBridge = tasks.register<Exec>("buildWindowsPlayerBridge") 
 val prepareWindowsPlayerRuntime = tasks.register<Sync>("prepareWindowsPlayerRuntime") {
     enabled = isWindowsHost
     into(windowsPlayerRuntimeOutput)
+    // Without it the app builds, starts and finds sources, but no video ever opens.
+    val loaderFound = windowsWebView2LoaderDll.exists()
+    doFirst {
+        check(loaderFound) { "WebView2Loader.dll is missing: install Microsoft.Web.WebView2 or pass -Pnuvio.webview2.dir" }
+    }
     if (windowsWebView2LoaderDll.exists()) {
         from(windowsWebView2LoaderDll)
     }

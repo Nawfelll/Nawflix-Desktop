@@ -26,7 +26,8 @@ data class ChannelPick(
 /**
  * Plays a playlist like a TV channel, one episode after another, until the user leaves. The series is always
  * random. Its episode is random too, or the next one of that series when the channel plays in order.
- * It keeps its own history: the regular watch progress of a series is never touched.
+ * It keeps its own history: the regular watch progress of a series is never touched. In order, it shares with
+ * the page of the series the episode that comes next ([SeriesPlaces]).
  */
 object PlaylistChannel {
     private class Session(val playlistId: String, val inOrder: Boolean) {
@@ -34,10 +35,7 @@ object PlaylistChannel {
         @Volatile var recorded = false
         @Volatile var failures = 0
 
-        /** Where each series stands, ahead of what is written to disk. */
-        @Volatile var watchedInOrder: Map<String, String> = emptyMap()
-
-        /** Episodes given up for this session only: they could not play, or were zapped with nothing else to show. */
+        /** Episodes given up for this session only: they could not play, or were left with nothing else to show. */
         @Volatile private var passed: Map<String, Set<String>> = emptyMap()
 
         fun pass(pick: ChannelPick) {
@@ -98,11 +96,22 @@ object PlaylistChannel {
         if (current.recorded) return
         current.recorded = true
         PlaylistRepository.recordWatched(pick.title.key, pick.episodeKey, WatchProgressClock.nowEpochMs())
-        if (current.inOrder && pick.episode != null) {
-            current.watchedInOrder = current.watchedInOrder + (pick.title.key to pick.episodeKey)
-            PlaylistRepository.recordInOrder(pick.title.key, pick.episodeKey)
-        }
+        if (current.inOrder && pick.episode != null) moveOn(pick)
     }
+
+    /**
+     * The user does not want this one. In order it is passed for good and the series goes on after it; a film, or an
+     * episode at random, comes back less often, as if watched. Leaving with [advance] alone changes nothing.
+     */
+    fun onZapped() {
+        val current = session ?: return
+        val pick = current.pick ?: return
+        if (current.recorded) return
+        if (current.inOrder && pick.episode != null) moveOn(pick)
+        else PlaylistRepository.recordWatched(pick.title.key, pick.episodeKey, WatchProgressClock.nowEpochMs())
+    }
+
+    private fun moveOn(pick: ChannelPick) = SeriesPlaces.moveTo(pick.title.type, pick.meta.id, pick.episodeKey)
 
     /** The current pick really plays, so earlier failures no longer matter. */
     fun onPlaying() {
@@ -116,11 +125,10 @@ object PlaylistChannel {
     private suspend fun draw(current: Session): ChannelPick? = withContext(Dispatchers.Default) {
         PlaylistRepository.ensureLoaded()
         val history = PlaylistRepository.history()
-        val order = if (current.inOrder) PlaylistRepository.lastInOrder() + current.watchedInOrder else emptyMap()
         val now = WatchProgressClock.nowEpochMs()
         val last = current.pick
         // The film that was just on is left out unless nothing else plays. In order, so is a series the user
-        // zapped away from: it comes back later, on that same episode.
+        // left before the end of its episode: it comes back later.
         val asideKey = last?.takeIf { it.episode == null || (current.inOrder && !current.recorded) }?.title?.key
         val (aside, others) = PlaylistRepository.playlists.value.titlesOf(current.playlistId).partition { it.key == asideKey }
         for (titles in listOf(others, aside)) {
@@ -128,7 +136,7 @@ object PlaylistChannel {
             val candidates = titles.toMutableList()
             while (candidates.isNotEmpty()) {
                 val title = PlaylistDraw.title(candidates, history, now) ?: break
-                val pick = meta(title)?.let { pickFrom(current, title, it, history[title.key].orEmpty(), order[title.key], now) }
+                val pick = meta(title)?.let { pickFrom(current, title, it, history[title.key].orEmpty(), now) }
                 if (session !== current) return@withContext null
                 if (pick != null) {
                     current.recorded = false
@@ -140,19 +148,20 @@ object PlaylistChannel {
         }
         null
     }
+
     private fun pickFrom(
         current: Session,
         title: PlaylistItem,
         meta: MetaDetails,
         plays: List<PlaylistPlay>,
-        lastInOrder: String?,
         now: Long,
     ): ChannelPick? {
         if (title.isMovie) {
             return ChannelPick(title, meta, meta.defaultVideoId ?: meta.id, null, null, null, null)
         }
         val video = if (current.inOrder) {
-            PlaylistDraw.nextInOrder(meta.videos, title.hiddenSeasons, lastInOrder, current.passedOf(title.key))
+            val last = SeriesPlaces.placeOf(title.type, meta.id, meta.videos)?.key
+            PlaylistDraw.nextInOrder(meta.videos, title.hiddenSeasons, last, current.passedOf(title.key))
         } else {
             val justOn = current.pick?.takeIf { it.title.key == title.key }?.episodeKey
             PlaylistDraw.episode(meta.videos, plays, justOn, now, hiddenSeasons = title.hiddenSeasons)

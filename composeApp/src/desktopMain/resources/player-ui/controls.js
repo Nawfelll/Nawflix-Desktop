@@ -25,6 +25,8 @@ const toggleIcon = document.getElementById("toggleIcon");
 const toggleLabel = document.getElementById("toggleLabel");
 const nextEpisodeButton = document.getElementById("nextEpisodeButton");
 const nextEpisodeButtonLabel = document.getElementById("nextEpisodeButtonLabel");
+const zapButton = document.getElementById("zapButton");
+const zapButtonLabel = document.getElementById("zapButtonLabel");
 const fullscreenButton = document.getElementById("fullscreenButton");
 const pipButton = document.getElementById("pipButton");
 const fullscreenIcon = document.getElementById("fullscreenIcon");
@@ -338,6 +340,7 @@ let state = {
   nextEpisodeStatus: "",
   nextEpisodeActionLabel: "Play",
   nextEpisodePlayable: false,
+  zapLabel: "Zap",
   showSubmitIntro: false,
   showVideoSettings: false,
   showSources: false,
@@ -2806,6 +2809,11 @@ const renderChrome = () => {
     nextEpisodeButton.setAttribute("aria-label", nextLabel);
     nextEpisodeButton.setAttribute("title", nextLabel);
     if (nextEpisodeButtonLabel) nextEpisodeButtonLabel.textContent = nextLabel;
+  }
+  if (zapButton) {
+    zapButton.hidden = !state.nextEpisodePlayable;
+    zapButton.setAttribute("aria-label", state.zapLabel || "Zap");
+    if (zapButtonLabel) zapButtonLabel.textContent = state.zapLabel || "Zap";
   }
   syncFullscreenButtons();
   backButton.setAttribute("aria-label", state.closeLabel || "Close player");

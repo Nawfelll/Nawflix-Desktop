@@ -15,6 +15,10 @@ object PlaylistRepository {
     private var profileId: Int? = null
     private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+    private val _places = MutableStateFlow<Map<String, SeriesPlace>>(emptyMap())
+
+    /** Where each series stands, by title. */
+    val places: StateFlow<Map<String, SeriesPlace>> = _places.asStateFlow()
 
     /** Reads the playlists of the active profile. Cheap when nothing changed. */
     fun ensureLoaded() {
@@ -22,6 +26,7 @@ object PlaylistRepository {
         if (profileId == active) return
         profileId = active
         _playlists.value = read(Nawflix.platform.load(playlistsKey(active)))
+        _places.value = readPlaces(Nawflix.platform.load(orderKey(active)))
     }
 
     /** What was watched to the end from a playlist, by title, oldest first. */
@@ -39,16 +44,28 @@ object PlaylistRepository {
         )
     }
 
-    /** The last episode watched of each series when playing in order. */
-    fun lastInOrder(): Map<String, String> =
-        Nawflix.platform.load(orderKey(ProfileRepository.activeProfileId))
-            ?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() }
-            .orEmpty()
+    fun place(titleKey: String): SeriesPlace? {
+        ensureLoaded()
+        return _places.value[titleKey]
+    }
 
-    fun recordInOrder(titleKey: String, episodeKey: String) = Nawflix.platform.save(
-        orderKey(ProfileRepository.activeProfileId),
-        json.encodeToString(lastInOrder() + (titleKey to episodeKey)),
-    )
+    fun savePlace(titleKey: String, place: SeriesPlace) {
+        ensureLoaded()
+        if (_places.value[titleKey] == place) return
+        val updated = _places.value + (titleKey to place)
+        _places.value = updated
+        Nawflix.platform.save(
+            orderKey(ProfileRepository.activeProfileId),
+            json.encodeToString(updated.mapValues { (_, saved) -> "${saved.key}@${saved.at}" }),
+        )
+    }
+
+    /** Version 2.0.0 wrote no date. */
+    private fun readPlaces(payload: String?): Map<String, SeriesPlace> =
+        payload?.let { runCatching { json.decodeFromString<Map<String, String>>(it) }.getOrNull() }.orEmpty()
+            .mapValues { (_, saved) ->
+                SeriesPlace(saved.substringBefore('@'), saved.substringAfter('@', "").toLongOrNull() ?: 0L)
+            }
 
     fun setHiddenSeasons(id: String, itemKey: String, seasons: List<Int>) = edit { all ->
         all.map { playlist ->
