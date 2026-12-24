@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.nawflix.Nawflix
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -497,6 +498,14 @@ internal fun settingsSearchEntries(
             },
         ),
     )
+    if (Nawflix.platform.hasDisks) {
+        addPage(
+            page = SettingsPage.Disks,
+            key = "disks",
+            title = stringResource(Res.string.compose_settings_page_disks),
+            description = "Films et séries d'un disque, d'une clé USB ou d'un dossier de cet ordinateur",
+        )
+    }
     addPage(
         page = SettingsPage.MediaServers,
         key = "media-servers",

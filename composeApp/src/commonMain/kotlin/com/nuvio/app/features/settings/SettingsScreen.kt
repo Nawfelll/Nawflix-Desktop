@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.isDesktop
 
@@ -752,7 +753,9 @@ private fun MobileSettingsScreen(
                     onAddonsClick = onAddonsClick,
                     onPluginsClick = onPluginsClick,
                     onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
+                    onDisksClick = { onPageChange(SettingsPage.Disks) },
                 )
+                SettingsPage.Disks -> item { Nawflix.platform.DiskSettings(isTablet = false) }
                 SettingsPage.Addons -> addonsSettingsContent()
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
                     isTablet = false,
@@ -1163,7 +1166,9 @@ private fun TabletSettingsScreen(
                             onAddonsClick = { openInlinePage(SettingsPage.Addons) },
                             onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
                             onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
+                            onDisksClick = { openInlinePage(SettingsPage.Disks) },
                         )
+                        SettingsPage.Disks -> item { Nawflix.platform.DiskSettings(isTablet = true) }
                         SettingsPage.Addons -> addonsSettingsContent()
                         SettingsPage.MediaServers -> mediaServersSettingsContent(
                             isTablet = true,

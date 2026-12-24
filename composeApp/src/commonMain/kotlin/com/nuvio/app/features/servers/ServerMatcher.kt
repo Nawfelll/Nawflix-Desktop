@@ -111,12 +111,14 @@ internal class ServerMatcher(
     }
 
     private suspend fun titleItemIds(connection: ServerConnection, request: MatchRequest, forceRefresh: Boolean): List<String> {
-        val ids = withConvertedIds(request)
+        // A disk is indexed by IMDb id: no need to wait for the network when it is already known.
+        val known = connection.isDisk && request.ids.imdb != null
+        val ids = if (known) request.ids else withConvertedIds(request)
         val libraries = connection.selectedLibraries(request.kind)
-        val original = ids.tmdb?.let { originalTitle(it, request.kind) }?.takeIf { it.isNotBlank() }
+        val original = ids.tmdb?.takeUnless { known }?.let { originalTitle(it, request.kind) }?.takeIf { it.isNotBlank() }
         val query = ServerTitleQuery(ids, request.name, request.year, original)
         lookupItemIds(connection, request.kind, query, libraries, forceRefresh)?.let { return it }
-        if (request.name == null) {
+        if (request.name == null && !known) {
             fetchTitleName(request)?.let { title ->
                 val named = query.copy(name = title.name, year = title.year)
                 lookupItemIds(connection, request.kind, named, libraries, forceRefresh)?.let { return it }
@@ -137,7 +139,8 @@ internal class ServerMatcher(
         val now = nowMs()
         val lookup = synchronized(lock) {
             lookups.remove(key)?.takeIf {
-                !forceRefresh && !it.failed && it.revision == revision && now - it.startedAtMs < LOOKUP_TTL_MS
+                // The list of a disk is in memory, and changes while it is read or corrected.
+                !forceRefresh && !connection.isDisk && !it.failed && it.revision == revision && now - it.startedAtMs < LOOKUP_TTL_MS
             }?.also { lookups[key] = it }
                 ?: TitleLookup(revision, now).also { lookup ->
                     lookups.putBounded(key, lookup, LOOKUP_CACHE_SIZE)

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.servers
 
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.servers.emby.EmbyProvider
 import com.nuvio.app.features.servers.jellyfin.JellyfinProvider
 import com.nuvio.app.features.tracking.TrackingExternalIds
@@ -77,6 +78,12 @@ interface ServerProvider {
         season: Int,
         episode: Int,
     ): ServerEpisode? = unsupported()
+
+    /** Changes when the content does, for providers whose rows must be loaded again without a new sign-in. */
+    fun contentVersion(connection: ServerConnection): String? = null
+
+    /** What the provider itself knows of a title, for when no addon answers. */
+    suspend fun storedMeta(session: ServerSession, kind: ServerMediaKind, imdb: String): MetaDetails? = null
 }
 
 data class ServerIndexEntry(

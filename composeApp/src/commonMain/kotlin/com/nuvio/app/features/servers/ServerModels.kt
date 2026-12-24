@@ -55,6 +55,22 @@ data class ServerConnection(
         selectedLibraries.filter { it.holds(kind) }
 }
 
+/** A disk plugged into this computer. It goes through the same paths as a media server but never leaves the computer. */
+const val DISK_PROVIDER_ID = "disk"
+
+/** Library of the files nobody has recognised yet. It stays out of Home. */
+const val UNKNOWN_FILES_ID = "disk.unknown"
+
+private const val DISK_CONNECTION_PREFIX = "disk-"
+
+fun diskConnectionId(diskId: String): String = DISK_CONNECTION_PREFIX + diskId
+
+val ServerConnection.isDisk: Boolean
+    get() = providerId == DISK_PROVIDER_ID
+
+val ServerItemRef.isOnDisk: Boolean
+    get() = connectionId.startsWith(DISK_CONNECTION_PREFIX)
+
 class ServerSession(
     val connection: ServerConnection,
     val token: String,

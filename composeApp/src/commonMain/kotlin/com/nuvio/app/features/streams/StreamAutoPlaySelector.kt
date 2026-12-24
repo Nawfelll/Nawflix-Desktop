@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.servers.isOnDisk
 
 object StreamAutoPlaySelector {
 
@@ -36,6 +37,9 @@ object StreamAutoPlaySelector {
         }
         return directDebridEntries + orderedAddons + pluginEntries
     }
+
+    /** The file of a plugged disk, always played before anything online. */
+    fun diskStream(streams: List<StreamItem>): StreamItem? = streams.firstOrNull { it.serverTarget?.item?.isOnDisk == true }
 
     fun selectAutoPlayStream(
         streams: List<StreamItem>,

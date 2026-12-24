@@ -50,7 +50,8 @@ internal object ServerPlayback {
 
     suspend fun fallback(url: String): ServerPlaybackSession? {
         val failed = synchronized(lock) { active[url] } ?: return null
-        if (failed.playback.playMethod != ServerPlayMethod.DIRECT_PLAY) return null
+        // Nothing can convert the file of a disk.
+        if (failed.playback.playMethod != ServerPlayMethod.DIRECT_PLAY || failed.playback.target.item.isOnDisk) return null
         return restart(url, failed, audioStreamIndex = null, subtitleStreamIndex = null)
     }
 
@@ -82,6 +83,7 @@ internal object ServerPlayback {
 
     suspend fun newerResumePositionMs(url: String?, savedAtEpochMs: Long?): Long? {
         val current = url?.let { synchronized(lock) { active[it] } } ?: return null
+        if (current.playback.target.item.isOnDisk) return null
         val state = try {
             withTimeoutOrNull(RESUME_TIMEOUT_MS) {
                 current.provider.details(current.session, current.playback.target.item.itemId).userStates.firstOrNull()

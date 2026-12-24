@@ -303,6 +303,13 @@ object StreamsRepository {
             fun updateAutoPlayAfterStreamsChanged() {
                 if (!isDirectAutoPlayFlow || autoSelectTriggered) return
 
+                // The file of a plugged disk plays at once, without waiting for the online sources.
+                val loadedStreams = _uiState.value.groups.flatMap { it.streams }
+                StreamAutoPlaySelector.diskStream(loadedStreams)?.let { onDisk ->
+                    settleAutoPlay(StreamAutoPlayEvaluation(onDisk, loadedStreams))
+                    return
+                }
+
                 // Try binge group + filename first (most precise), then infoHash
                 if (persistedBingeGroup != null && !timeoutElapsed) {
                     val allStreams = _uiState.value.groups.flatMap { it.streams }

@@ -369,6 +369,11 @@ object MetaDetailsRepository {
     }
 
     private suspend fun tryFetchTmdbFallbackMeta(type: String, id: String): MetaDetails? =
+        fetchTmdbMeta(type, id)
+            // No network: a film of the plugged disk still opens.
+            ?: ServerCatalog.storedMeta(type, id)
+
+    private suspend fun fetchTmdbMeta(type: String, id: String): MetaDetails? =
         withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
             TmdbMetadataService.fetchStandaloneMeta(
                 type = type,

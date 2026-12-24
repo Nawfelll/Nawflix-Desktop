@@ -6,7 +6,7 @@ La version Windows utilise l'interface et les fonctions de Nuvio Desktop comme b
 
 ## Installation Windows
 
-Téléchargez le fichier `Nawflix-Windows-x64-2.0.1.msi` dans les [Releases](https://github.com/Nawfelll/Nawflix-Desktop/releases), puis lancez-le. Windows peut afficher un avertissement pour un installateur non signé. Les données de Nawflix Desktop sont stockées dans un dossier distinct de celles de Nuvio Desktop.
+Téléchargez le fichier `Nawflix-Windows-x64-2.1.0.msi` dans les [Releases](https://github.com/Nawfelll/Nawflix-Desktop/releases), puis lancez-le. Windows peut afficher un avertissement pour un installateur non signé. Les données de Nawflix Desktop sont stockées dans un dossier distinct de celles de Nuvio Desktop.
 
 ## Compilation
 

@@ -28,9 +28,11 @@ data class ServersUiState(
     val connections: List<ServerConnection> = emptyList(),
     val failures: Map<String, ServerFailure> = emptyMap(),
     val revision: Int = 0,
+    /** Disks plugged right now. The others keep their settings but show nothing. */
+    val attachedDisks: Set<String> = emptySet(),
 ) {
     val enabledConnections: List<ServerConnection>
-        get() = connections.filter { it.enabled }
+        get() = connections.filter { it.enabled && (!it.isDisk || it.remoteServerId in attachedDisks) }
 }
 
 object ServerRepository {
@@ -68,7 +70,7 @@ object ServerRepository {
         loadedProfileId = null
         syncState = ServerSyncState()
         runCatching { ServerStorage.clear() }.onFailure { log.w(it) { "Unable to clear server storage" } }
-        _uiState.value = ServersUiState(revision = _uiState.value.revision + 1)
+        _uiState.update { ServersUiState(revision = it.revision + 1, attachedDisks = it.attachedDisks) }
         ServerMatcher.shared.clear()
     }
 
@@ -87,6 +89,17 @@ object ServerRepository {
     fun enabledConnections(): List<ServerConnection> {
         ensureLoaded()
         return _uiState.value.enabledConnections
+    }
+
+    val hasDisk: Boolean
+        get() = enabledConnections().any { it.isDisk }
+
+    fun setAttachedDisks(diskIds: Set<String>) {
+        _uiState.update { state ->
+            // Revision 0 means that no profile is loaded yet.
+            val revision = if (state.revision == 0) 0 else state.revision + 1
+            if (state.attachedDisks == diskIds) state else state.copy(attachedDisks = diskIds, revision = revision)
+        }
     }
 
     fun provider(connection: ServerConnection): ServerProvider? = ServerProviders.forId(connection.providerId)
@@ -167,7 +180,8 @@ object ServerRepository {
         writeCredential(connection.credentialRef, token)
         saveConnections(
             _uiState.value.connections.filterNot { it.id == connection.id } + connection,
-            invalidate = true,
+            invalidate = !connection.isDisk,
+            local = !connection.isDisk,
         )
         setFailure(connection.id, null)
     }
@@ -202,7 +216,11 @@ object ServerRepository {
     fun remove(connectionId: String) {
         val connection = connection(connectionId) ?: return
         val session = session(connectionId)
-        saveConnections(_uiState.value.connections.filterNot { it.id == connectionId }, invalidate = true)
+        saveConnections(
+            _uiState.value.connections.filterNot { it.id == connectionId },
+            invalidate = true,
+            local = !connection.isDisk,
+        )
         deleteCredential(connection.credentialRef)
         setFailure(connectionId, null)
         if (session != null) {
@@ -222,7 +240,7 @@ object ServerRepository {
         return ServerSyncSnapshot(
             profileId = profileId,
             version = localVersion,
-            servers = _uiState.value.connections.mapNotNull { connection ->
+            servers = _uiState.value.connections.filterNot { it.isDisk }.mapNotNull { connection ->
                 token(connection.credentialRef)?.let(connection::toSynced)
             },
             pendingPush = syncState.pendingPush,
@@ -232,7 +250,8 @@ object ServerRepository {
 
     fun applySync(snapshot: ServerSyncSnapshot, servers: List<SyncedServer>, keys: Set<String>): Boolean {
         if (loadedProfileId != snapshot.profileId || localVersion != snapshot.version) return false
-        val current = _uiState.value.connections
+        // Disks belong to this computer: they are neither sent nor removed.
+        val (disks, current) = _uiState.value.connections.partition { it.isDisk }
         val currentByKey = current.associateBy { serverKey(it.providerId, it.remoteServerId, it.remoteUserId) }
         val usedIds = mutableSetOf<String>()
         var changed = false
@@ -253,7 +272,7 @@ object ServerRepository {
             setFailure(removed.id, null)
         }
         syncState = ServerSyncState(pendingPush = false, syncedKeys = keys.toList())
-        if (changed || connections != current) saveConnections(connections, invalidate = true, local = false)
+        if (changed || connections != current) saveConnections(connections + disks, invalidate = true, local = false)
         persistSyncState()
         return true
     }
@@ -273,16 +292,18 @@ object ServerRepository {
         loadedProfileId = profileId
         syncState = readSyncState(profileId)
         ServerMatcher.shared.clear()
-        _uiState.value = ServersUiState(
-            connections = readConnections(profileId),
-            revision = _uiState.value.revision + 1,
-        )
+        val connections = readConnections(profileId)
+        _uiState.update {
+            ServersUiState(connections = connections, revision = it.revision + 1, attachedDisks = it.attachedDisks)
+        }
     }
 
     private fun updateConnection(connectionId: String, transform: (ServerConnection) -> ServerConnection) {
         ensureLoaded()
         val connections = _uiState.value.connections.map { if (it.id == connectionId) transform(it) else it }
-        saveConnections(connections, invalidate = true)
+        val isDisk = connections.any { it.id == connectionId && it.isDisk }
+        // The list of a disk grows while it is being read: what is going on elsewhere must not stop for that.
+        saveConnections(connections, invalidate = !isDisk, local = !isDisk)
     }
 
     private fun saveConnections(connections: List<ServerConnection>, invalidate: Boolean, local: Boolean = true) {

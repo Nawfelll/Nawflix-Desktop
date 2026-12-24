@@ -12,6 +12,7 @@ import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.downloads.DownloadsRepository
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
+import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.streams.StreamAutoPlayMode
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamAutoPlaySource
@@ -99,8 +100,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         return null
     }
 
-    // Offline: the auto-play fan-out is a network search, so skip it entirely.
-    if (isNetworkOffline()) return null
+    // Offline: the auto-play fan-out is a network search, so skip it entirely, unless a plugged disk may have it.
+    if (isNetworkOffline() && !ServerRepository.hasDisk) return null
 
     previousJob?.cancel()
     onSearchingChanged(true)
@@ -154,7 +155,7 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 
     return launch {
         // Connectivity may have dropped between the request and the actual search.
-        if (isNetworkOffline()) {
+        if (isNetworkOffline() && !ServerRepository.hasDisk) {
             onSearchingChanged(false)
             return@launch
         }
@@ -236,8 +237,8 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
         }
 
         val selectionCoordinator = NextEpisodeStreamSelectionCoordinator(
-            selectAfterDelay = ::trySelectStream,
-            selectPreferred = ::tryBingeGroupOnly,
+            selectAfterDelay = { StreamAutoPlaySelector.diskStream(it) ?: trySelectStream(it) },
+            selectPreferred = { StreamAutoPlaySelector.diskStream(it) ?: tryBingeGroupOnly(it) },
         )
 
         fun applySelectionDecision(decision: NextEpisodeStreamSelectionDecision) {

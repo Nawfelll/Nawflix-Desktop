@@ -3,11 +3,12 @@ package com.nuvio.app
 import kotlinx.coroutines.Job
 import com.nuvio.app.nawflix.toPlaylistItem
 import com.nuvio.app.nawflix.fitsPlaylist
+import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.nawflix.PlaylistItem
 import com.nuvio.app.nawflix.PlaylistChannel
 import com.nuvio.app.nawflix.ChannelPick
 import com.nuvio.app.nawflix.AddToPlaylistDialog
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import com.nuvio.app.nawflix.rememberPlaylistMark
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.MutableTransitionState
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -133,6 +136,7 @@ import com.nuvio.app.features.library.executeTrackingMembershipOperation
 import com.nuvio.app.features.library.librarySectionItemKey
 import com.nuvio.app.features.library.showTrackingMembershipRewriteFeedback
 import com.nuvio.app.features.library.toLibraryItem
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -298,6 +302,8 @@ internal fun MainAppContent(
         val liquidGlassNativeTabBarSupported = remember { isLiquidGlassNativeTabBarSupported() }
         var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
         var playlistCandidate by remember { mutableStateOf<PlaylistItem?>(null) }
+        var correctionCandidate by remember { mutableStateOf<MetaPreview?>(null) }
+        var diskFileCandidate by remember { mutableStateOf<MetaPreview?>(null) }
     var selectedPosterActionTarget by remember { mutableStateOf<PosterActionTarget?>(null) }
         var selectedPosterAnchor by remember { mutableStateOf<PosterZoomAnchor?>(null) }
         val posterOverlayHazeState = rememberHazeState()
@@ -1868,11 +1874,19 @@ internal fun MainAppContent(
             }
 
             playlistCandidate?.let { item -> AddToPlaylistDialog(item) { playlistCandidate = null } }
+            diskFileCandidate?.let { item -> Nawflix.platform.DiskFile(item.type, item.id) { diskFileCandidate = null } }
+            correctionCandidate?.let { item -> Nawflix.platform.DiskCorrection(item.type, item.id) { correctionCandidate = null } }
+
+            if (ownsAppRuntime && currentRoute !is StreamRoute && currentRoute !is PlayerRoute && currentRoute !is PartyRoute) {
+                Nawflix.platform.DiskPrompt()
+            }
 
             selectedPosterActionTarget?.let { posterActionTarget ->
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
+                    val playlistMark = rememberPlaylistMark(preview.toPlaylistItem().key)
+                    val correctionLabel = Nawflix.platform.diskCorrectionLabel(preview.type, preview.id)
                     val isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
                         item = preview,
@@ -2025,14 +2039,27 @@ internal fun MainAppContent(
                         ) + if (isDesktop && preview.fitsPlaylist) {
                             listOf(
                                 PosterZoomOverlayAction(
-                                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                                    label = "Ajouter à une playlist",
+                                    icon = playlistMark.icon,
+                                    label = playlistMark.label,
                                     onSelected = { playlistCandidate = preview.toPlaylistItem() },
                                 ),
                             )
                         } else {
                             emptyList()
-                        },
+                        } + correctionLabel?.let { label ->
+                            listOf(
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.FolderOpen,
+                                    label = "Voir le fichier",
+                                    onSelected = { diskFileCandidate = preview },
+                                ),
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.Edit,
+                                    label = label,
+                                    onSelected = { correctionCandidate = preview },
+                                ),
+                            )
+                        }.orEmpty(),
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
                             selectedPosterActionTarget = null

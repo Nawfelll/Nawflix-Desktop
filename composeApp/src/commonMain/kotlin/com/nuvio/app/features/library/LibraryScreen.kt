@@ -89,6 +89,8 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.nawflix.Nawflix
+import com.nuvio.app.features.servers.isDisk
 import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.HomeSkeletonRow
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -152,13 +154,16 @@ fun LibraryScreen(
         ServerRepository.ensureLoaded()
         ServerRepository.uiState
     }.collectAsStateWithLifecycle()
-    val hasServers = serversUiState.connections.any { it.enabled }
+    val hasServers = serversUiState.enabledConnections.isNotEmpty()
+    val onlyDisks = serversUiState.enabledConnections.all { it.isDisk }
     var sourceModeName by rememberSaveable { mutableStateOf(LibraryViewMode.Saved.name) }
     val sourceMode = remember(sourceModeName, hasServers) {
         runCatching { LibraryViewMode.valueOf(sourceModeName) }.getOrDefault(LibraryViewMode.Saved)
             .takeUnless { it == LibraryViewMode.Servers && !hasServers }
             ?: LibraryViewMode.Saved
     }
+    var showsDiskTree by rememberSaveable { mutableStateOf(false) }
+    val diskTree = if (sourceMode != LibraryViewMode.Servers) null else Nawflix.platform.rememberDiskTree { onPreviewClick?.invoke(it) }
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -386,11 +391,21 @@ fun LibraryScreen(
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
                             showServers = hasServers,
+                            onlyDisks = onlyDisks,
                             onModeSelected = { mode ->
                                 sourceModeName = mode.name
                             },
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
+                        if (diskTree != null) {
+                            Row(
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                LibraryChip(label = "Affiches", selected = !showsDiskTree, onClick = { showsDiskTree = false })
+                                LibraryChip(label = "Arborescence", selected = showsDiskTree, onClick = { showsDiskTree = true })
+                            }
+                        }
                         Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
@@ -428,6 +443,8 @@ fun LibraryScreen(
                     onRefresh = { CloudLibraryRepository.refresh() },
                     onConnectCloudClick = onConnectCloudClick,
                 )
+            } else if (sourceMode == LibraryViewMode.Servers && diskTree != null && showsDiskTree) {
+                diskTree()
             } else if (sourceMode == LibraryViewMode.Servers) {
                 serverLibraryContent(
                     shelves = serverShelves,
@@ -749,6 +766,7 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
     showServers: Boolean,
+    onlyDisks: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -768,7 +786,7 @@ private fun LibrarySourceSwitch(
         )
         if (showServers) {
             LibraryChip(
-                label = stringResource(Res.string.library_source_servers),
+                label = if (onlyDisks) "Disque dur" else stringResource(Res.string.library_source_servers),
                 selected = selectedMode == LibraryViewMode.Servers,
                 onClick = { onModeSelected(LibraryViewMode.Servers) },
             )

@@ -3,6 +3,7 @@ package com.nuvio.app
 import com.nuvio.app.nawflix.UiSounds
 import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.nawflix.DesktopNawflixPlatform
+import com.nuvio.app.nawflix.disk.Disks
 import com.nuvio.app.features.autosync.AutoSyncPreferencesDesktop
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -73,6 +74,7 @@ fun main(args: Array<String>) {
     // Load cached profile data synchronously so the profile color is available
     // on the very first Compose frame (matching Android's SharedPreferences behavior).
     ProfileRepository.loadCachedProfiles()
+    Disks.start()
     AppIconRepository.ensureLoaded()
     AutoSyncPreferencesDesktop.initialize()
     DiscordPresenceManager.start()

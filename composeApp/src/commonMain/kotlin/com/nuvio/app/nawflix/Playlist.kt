@@ -38,6 +38,10 @@ data class PlaylistItem(
 @Serializable
 data class PlaylistPlay(val key: String, val at: Long)
 
+/** The playlists that hold the title [itemKey], the one with the id [first] ahead of the others. */
+fun List<Playlist>.holding(itemKey: String, first: String? = null): List<Playlist> =
+    filter { playlist -> playlist.items.any { it.key == itemKey } }.sortedByDescending { it.id == first }
+
 /** Every film and series reachable from [rootId], nested playlists included, each only once. */
 fun List<Playlist>.titlesOf(rootId: String): List<PlaylistItem> {
     val byId = associateBy { it.id }

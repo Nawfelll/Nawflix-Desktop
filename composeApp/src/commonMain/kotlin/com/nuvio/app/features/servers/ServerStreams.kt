@@ -12,6 +12,8 @@ internal class ServerStreamSource(
     val addonId: String,
     val addonName: String,
     val preferred: Boolean,
+    /** Read from a disk of this computer: nothing to wait for. */
+    val onDisk: Boolean,
     private val loader: suspend () -> List<StreamItem>,
 ) {
     fun loadingGroup(): AddonStreamGroup =
@@ -35,13 +37,17 @@ internal object ServerStreams {
     fun isNativeRequest(videoId: String): Boolean = ServerItemRef.isServerId(videoId)
 
     fun canServe(type: String, videoId: String): Boolean {
-        ServerItemRef.parse(videoId)?.let { ref -> return ServerRepository.connection(ref.connectionId)?.enabled == true }
+        ServerItemRef.parse(videoId)?.let { ref -> return ServerRepository.enabledConnections().any { it.id == ref.connectionId } }
         val connections = ServerRepository.enabledConnections().ifEmpty { return false }
         val request = ServerMatcher.shared.request(type, videoId, season = null, episode = null) ?: return false
         return connections.any { ServerMatcher.shared.supports(it, request.kind) }
     }
 
     fun isServerSourceId(addonId: String?): Boolean = addonId?.startsWith(GROUP_PREFIX) == true
+
+    /** Whether a plugged disk holds this very film or episode. */
+    suspend fun isOnDisk(type: String, videoId: String, season: Int?, episode: Int?): Boolean =
+        sources(type, videoId, season, episode).filter { it.onDisk }.any { it.load().streams.isNotEmpty() }
 
     fun sources(
         type: String,
@@ -58,6 +64,7 @@ internal object ServerStreams {
         val request = ServerMatcher.shared.request(type, videoId, season, episode) ?: return emptyList()
         return connections
             .filter { ServerMatcher.shared.supports(it, request.kind) }
+            .sortedByDescending { it.isDisk }
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {
                     ServerMatcher.shared.match(connection, request, forceRefresh).flatMap { candidates(it) }
@@ -74,6 +81,7 @@ internal object ServerStreams {
             addonId = groupId(connection.id),
             addonName = ServerRepository.sourceLabel(connection),
             preferred = preferred,
+            onDisk = connection.isDisk,
             loader = loader,
         )
 

@@ -23,6 +23,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAddCheck
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
@@ -143,13 +145,47 @@ internal fun NameDialog(title: String, initial: String, action: String, onDismis
 }
 
 @Composable
-internal fun ChoiceRow(title: String, subtitle: String?, checked: Boolean, image: String? = null, onClick: () -> Unit) = ListRow(
+internal fun ChoiceRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    image: String? = null,
+    elsewhere: Boolean = false,
+    onClick: () -> Unit,
+) = ListRow(
     title, subtitle, image,
     icon = if (checked) Icons.Rounded.Check else Icons.Rounded.Add,
     iconLabel = if (checked) "Déjà dans la playlist" else "Ajouter",
     lit = checked,
+    alsoChecked = elsewhere && !checked,
     onClick = onClick,
 )
+
+/** « Dans Comédies », « Dans Soirée et Comédies », « Dans 3 playlists ». Null when no playlist holds the title. */
+internal fun heldLabel(holders: List<Playlist>): String? = when (holders.size) {
+    0 -> null
+    1 -> "Dans ${holders[0].name}"
+    2 -> "Dans ${holders[0].name} et ${holders[1].name}"
+    else -> "Dans ${holders.size} playlists"
+}
+
+/** The « add to a playlist » action of a title: it keeps a check as long as one playlist holds the title. */
+class PlaylistMark(val held: Boolean, val label: String) {
+    val icon: ImageVector
+        get() = if (held) Icons.AutoMirrored.Rounded.PlaylistAddCheck else Icons.AutoMirrored.Rounded.PlaylistAdd
+}
+
+@Composable
+fun rememberPlaylistMark(itemKey: String): PlaylistMark {
+    val playlists by remember {
+        PlaylistRepository.ensureLoaded()
+        PlaylistRepository.playlists
+    }.collectAsStateWithLifecycle()
+    return remember(playlists, itemKey) {
+        val label = heldLabel(playlists.holding(itemKey))
+        PlaylistMark(label != null, label ?: "Ajouter à une playlist")
+    }
+}
 
 @Composable
 private fun SeasonRow(title: String, subtitle: String, checked: Boolean, onClick: () -> Unit) = ListRow(
@@ -161,7 +197,7 @@ private fun SeasonRow(title: String, subtitle: String, checked: Boolean, onClick
 )
 
 @Composable
-private fun PickRow(title: String, subtitle: String, image: String?, onClick: () -> Unit) = ListRow(
+internal fun PickRow(title: String, subtitle: String, image: String?, onClick: () -> Unit) = ListRow(
     title, subtitle, image,
     icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
     iconLabel = "Choisir",
@@ -177,6 +213,7 @@ private fun ListRow(
     icon: ImageVector,
     iconLabel: String,
     lit: Boolean,
+    alsoChecked: Boolean = false,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -206,6 +243,14 @@ private fun ListRow(
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, color = Muted, fontSize = 12.sp, maxLines = 1)
+        }
+        if (alsoChecked) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = "Déjà dans une autre playlist",
+                tint = MaterialTheme.themePalette.secondary,
+                modifier = Modifier.size(22.dp),
+            )
         }
         Icon(
             icon,
@@ -282,11 +327,17 @@ internal fun AddTitlesDialog(playlist: Playlist, playlists: List<Playlist>, onDi
                 } else {
                     items(results, key = { it.stableKey() }) { result ->
                         val item = result.toPlaylistItem()
+                        val holders = playlists.holding(item.key, first = playlist.id)
                         ChoiceRow(
                             title = result.name,
-                            subtitle = listOfNotNull(if (item.isMovie) "Film" else "Série", result.releaseInfo).joinToString(" · "),
-                            checked = playlist.items.any { it.key == item.key },
+                            subtitle = listOfNotNull(
+                                if (item.isMovie) "Film" else "Série",
+                                result.releaseInfo,
+                                heldLabel(holders),
+                            ).joinToString(" · "),
+                            checked = holders.firstOrNull()?.id == playlist.id,
                             image = result.poster,
+                            elsewhere = holders.isNotEmpty(),
                         ) { PlaylistRepository.toggle(playlist.id, item) }
                     }
                 }

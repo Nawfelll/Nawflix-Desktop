@@ -350,11 +350,15 @@ object HomeCatalogSettingsRepository {
         val allEntries = catalogEntries + collectionEntries
         val knownKeys = allEntries.mapTo(linkedSetOf(), UnifiedEntry::key)
         var nextOrder = (current.values.maxOfOrNull(StoredHomeCatalogPreference::order) ?: -1) + 1
+        // The rows of a disk that was just added come first: that is what it was plugged for. They can be moved afterwards.
+        val newDiskKeys = allEntries.map { it.key }.filter { ServerCatalog.isDiskKey(it) && it !in current }
+        val firstOrder = (current.values.minOfOrNull(StoredHomeCatalogPreference::order) ?: 0) - newDiskKeys.size
+        val diskOrders = newDiskKeys.withIndex().associate { (index, key) -> key to firstOrder + index }
 
         val orderedEntries = allEntries.mapIndexed { defaultIndex, entry ->
             Triple(
                 entry,
-                current[entry.key]?.order ?: (nextOrder + defaultIndex),
+                current[entry.key]?.order ?: diskOrders[entry.key] ?: (nextOrder + defaultIndex),
                 defaultIndex,
             )
         }.sortedWith(
@@ -370,7 +374,7 @@ object HomeCatalogSettingsRepository {
         var enabledHeroSourceCount = 0
         orderedEntries.forEach { entry ->
             val stored = current[entry.key]
-            val heroSourceEnabled = if (entry.isCollection) {
+            val heroSourceEnabled = if (entry.isCollection || entry.key in diskOrders) {
                 false
             } else {
                 (stored?.heroSourceEnabled ?: true) &&
@@ -384,7 +388,7 @@ object HomeCatalogSettingsRepository {
                 customTitle = stored?.customTitle.orEmpty(),
                 enabled = stored?.enabled ?: true,
                 heroSourceEnabled = heroSourceEnabled,
-                order = stored?.order ?: nextOrder++,
+                order = stored?.order ?: diskOrders[entry.key] ?: nextOrder++,
             )
         }
         preferences = normalized.toMap()

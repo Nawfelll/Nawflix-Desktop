@@ -85,6 +85,12 @@ internal fun DetailsDestination(
         onPlay = onPlay,
         onPlayManually = onPlayManually,
         onOpenMeta = onOpenMeta,
+        // The wrong page goes away: "back" must not return to it.
+        onCorrected = { right ->
+            navController.navigate(DetailRoute(type = right.type, id = right.id, title = right.name)) {
+                popUpTo<DetailRoute> { inclusive = true }
+            }
+        },
         onCastClick = { person, avatarTransitionKey ->
             val tmdbId = person.tmdbId
             if (tmdbId != null && tmdbId > 0) {

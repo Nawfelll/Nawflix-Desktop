@@ -46,7 +46,7 @@ internal object ServerWatched {
     }
 
     fun mirror(items: Collection<WatchedItem>, played: Boolean): Job? {
-        val connections = ServerRepository.enabledConnections().filter { it.useCatalogMetadata }
+        val connections = ServerRepository.enabledConnections().filter { it.useCatalogMetadata && !it.isDisk }
         if (connections.isEmpty() || items.none { !isServerItem(it) }) return null
         return scope.launch {
             var lookupFailures = 0
@@ -83,7 +83,7 @@ internal object ServerWatched {
     }
 
     internal fun targets(items: Collection<WatchedItem>): List<Pair<ServerItemRef, WatchedItem>> =
-        items.mapNotNull { item -> item.serverRef()?.let { it to item } }.distinctBy { it.first }
+        items.mapNotNull { item -> item.serverRef()?.takeUnless { it.isOnDisk }?.let { it to item } }.distinctBy { it.first }
 
     internal suspend fun write(targets: List<Pair<ServerItemRef, WatchedItem>>, played: Boolean): List<WatchedItem> {
         val failed = mutableListOf<WatchedItem>()

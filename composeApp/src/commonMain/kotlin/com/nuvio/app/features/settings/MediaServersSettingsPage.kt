@@ -20,11 +20,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.servers.DISK_PROVIDER_ID
 import com.nuvio.app.features.servers.ServerConnection
 import com.nuvio.app.features.servers.ServerFailure
 import com.nuvio.app.features.servers.ServerProvider
 import com.nuvio.app.features.servers.ServerProviders
 import com.nuvio.app.features.servers.ServerRepository
+import com.nuvio.app.features.servers.isDisk
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.emby_logo
 import nuvio.composeapp.generated.resources.jellyfin_logo
@@ -55,7 +57,8 @@ internal fun LazyListScope.mediaServersSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                if (uiState.connections.isEmpty()) {
+                val servers = uiState.connections.filterNot { it.isDisk }
+                if (servers.isEmpty()) {
                     Text(
                         text = stringResource(Res.string.servers_empty),
                         style = MaterialTheme.typography.bodyMedium,
@@ -63,7 +66,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                     )
                 }
-                uiState.connections.forEachIndexed { index, connection ->
+                servers.forEachIndexed { index, connection ->
                     if (index > 0) SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = connection.name,
@@ -82,7 +85,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
-                ServerProviders.registered.forEachIndexed { index, provider ->
+                ServerProviders.registered.filter { it.id != DISK_PROVIDER_ID }.forEachIndexed { index, provider ->
                     if (index > 0) SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
                         title = provider.displayName,

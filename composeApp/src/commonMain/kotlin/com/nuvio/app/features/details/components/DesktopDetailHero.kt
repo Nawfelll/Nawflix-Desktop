@@ -2,10 +2,11 @@ package com.nuvio.app.features.details.components
 
 import com.nuvio.app.nawflix.toPlaylistItem
 import com.nuvio.app.nawflix.fitsPlaylist
+import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.nawflix.PlaylistItem
 import com.nuvio.app.nawflix.AddToPlaylistDialog
+import com.nuvio.app.nawflix.rememberPlaylistMark
 import com.nuvio.app.features.home.MetaPreview
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -225,6 +226,7 @@ fun DesktopDetailHero(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    onCorrected: (MetaPreview) -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
@@ -237,6 +239,7 @@ fun DesktopDetailHero(
     val logoUrl = meta.logo?.takeIf { it.isNotBlank() }
     var playlistCandidate by remember(meta.id) { mutableStateOf<PlaylistItem?>(null) }
     playlistCandidate?.let { item -> AddToPlaylistDialog(item) { playlistCandidate = null } }
+    val playlistMark = rememberPlaylistMark(MetaPreview(meta.id, meta.type, meta.name).toPlaylistItem().key)
 
     BoxWithConstraints(
         modifier = Modifier
@@ -366,9 +369,9 @@ fun DesktopDetailHero(
                     val preview = MetaPreview(meta.id, meta.type, meta.name, meta.poster, banner = meta.background, logo = meta.logo)
                     if (preview.fitsPlaylist) {
                         add(DetailSecondaryAction(
-                            label = "Ajouter à une playlist",
-                            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                            isActive = false,
+                            label = playlistMark.label,
+                            icon = playlistMark.icon,
+                            isActive = playlistMark.held,
                             onClick = { playlistCandidate = preview.toPlaylistItem() },
                         ))
                     }
@@ -377,6 +380,7 @@ fun DesktopDetailHero(
                 onPlayClick = onPlayClick,
                 onPlayLongClick = onPlayLongClick,
             )
+            Nawflix.platform.DiskNote(meta.type, meta.id, meta.imdbId, onCorrected)
         }
 
         if (heroTrailerSourceUrl != null) {

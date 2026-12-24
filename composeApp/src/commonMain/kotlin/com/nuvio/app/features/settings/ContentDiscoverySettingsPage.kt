@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.search.SearchHistoryRepository
+import com.nuvio.app.nawflix.Nawflix
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_page_addons
 import nuvio.composeapp.generated.resources.compose_settings_page_media_servers
@@ -26,6 +27,7 @@ internal fun LazyListScope.contentDiscoveryContent(
     onAddonsClick: () -> Unit,
     onPluginsClick: () -> Unit,
     onMediaServersClick: () -> Unit,
+    onDisksClick: () -> Unit,
 ) {
     item {
         val recentSearchesEnabled by remember {
@@ -67,6 +69,14 @@ internal fun LazyListScope.contentDiscoveryContent(
                     isTablet = isTablet,
                     onClick = onAddonsClick,
                 )
+                if (Nawflix.platform.hasDisks) {
+                    SettingsNavigationRow(
+                        title = "Disque dur",
+                        description = "Films et séries d'un disque, d'une clé USB ou d'un dossier de cet ordinateur",
+                        isTablet = isTablet,
+                        onClick = onDisksClick,
+                    )
+                }
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_media_servers),
                     description = stringResource(Res.string.settings_content_discovery_media_servers_description),

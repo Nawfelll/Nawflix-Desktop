@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.addons.supportsResource
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.HomeCatalogDefinition
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
@@ -43,11 +44,14 @@ internal data class ServerLibraryRef(
     val library: ServerLibrary,
 ) {
     val title: String
-        get() = "${connection.name} · ${library.name}"
+        get() = connection.rowTitle(library.name)
 
     val target: CatalogTarget.Server
         get() = CatalogTarget.Server(connection.id, library.id, library.kind.contentType)
 }
+
+/** "Films du disque" says enough by itself; a server gives its name first. */
+private fun ServerConnection.rowTitle(name: String): String = if (isDisk) name else "${this.name} · $name"
 
 internal data class ServerSearchRef(
     val connection: ServerConnection,
@@ -79,7 +83,7 @@ internal object ServerCatalog {
     fun sourceLabel(target: CatalogTarget.Server): String =
         ServerRepository.connection(target.connectionId)?.let(ServerRepository::sourceLabel).orEmpty()
 
-    fun homeDefinitions(): List<HomeCatalogDefinition> = resumeDefinitions() + libraries().map { ref ->
+    fun homeDefinitions(): List<HomeCatalogDefinition> = resumeDefinitions() + libraries().filter { it.library.id != UNKNOWN_FILES_ID }.map { ref ->
         HomeCatalogDefinition(
             key = homeKey(ref.connection.id, ref.library.id),
             defaultTitle = ref.title,
@@ -89,7 +93,8 @@ internal object ServerCatalog {
             type = ref.library.kind.contentType,
             catalogId = ref.library.id,
             supportsPagination = true,
-            descriptorSignature = "${ref.connection.address}|${ref.connection.name}|${ref.library.name}|${ref.connection.metaSignature()}",
+            descriptorSignature = "${ref.connection.address}|${ref.connection.name}|${ref.library.name}|${ref.connection.metaSignature()}|" +
+                ServerRepository.provider(ref.connection)?.contentVersion(ref.connection).orEmpty(),
             serverConnectionId = ref.connection.id,
         )
     }
@@ -128,6 +133,21 @@ internal object ServerCatalog {
         }
 
     fun isServerKey(key: String): Boolean = key.startsWith(HOME_KEY_PREFIX)
+
+    fun isDiskKey(key: String): Boolean = key.startsWith(HOME_KEY_PREFIX + diskConnectionId(""))
+
+    /** The page of a title found on a disk, for when no addon can be reached. */
+    suspend fun storedMeta(type: String, id: String): MetaDetails? {
+        val kind = ServerMediaKind.fromContentType(type) ?: return null
+        if (!id.startsWith("tt")) return null
+        return ServerRepository.enabledConnections().filter { it.isDisk }.firstNotNullOfOrNull { connection ->
+            try {
+                ServerRepository.call(connection.id) { provider, session -> provider.storedMeta(session, kind, id) }
+            } catch (_: ServerException) {
+                null
+            }
+        }
+    }
 
     suspend fun page(target: CatalogTarget.Server, skip: Int, limit: Int = SERVER_CATALOG_PAGE_SIZE): CatalogPage {
         val connection = ServerRepository.connection(target.connectionId) ?: throw ServerException(ServerFailure.NOT_FOUND)
@@ -197,7 +217,7 @@ internal object ServerCatalog {
         val label = ServerRepository.sourceLabel(ref.connection)
         return HomeCatalogSection(
             key = "${homeKey(ref.connection.id, SEARCH_PREFIX + ref.kind.contentType)}:${query.lowercase()}",
-            title = "${ref.connection.name} · ${getString(ref.kind.searchLabel())}",
+            title = if (ref.connection.isDisk) label else "${ref.connection.name} · ${getString(ref.kind.searchLabel())}",
             subtitle = label,
             addonName = label,
             target = CatalogTarget.Server(ref.connection.id, null, ref.kind.contentType),
