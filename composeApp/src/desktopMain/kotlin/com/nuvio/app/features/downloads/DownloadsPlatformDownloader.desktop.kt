@@ -27,6 +27,10 @@ internal actual object DownloadsPlatformDownloader {
     private val downloadsDir: File
         get() = File(DesktopStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
 
+    /** A chosen place is kept as a full path; the others live in the folder of the app. */
+    private fun fileFor(name: String): File =
+        File(name).takeIf { it.isAbsolute } ?: File(downloadsDir, name)
+
     actual fun restoreItem(item: DownloadItem): DownloadItem =
         if (item.status == DownloadStatus.Downloading) {
             item.copy(status = DownloadStatus.Paused, errorMessage = null)
@@ -45,8 +49,8 @@ internal actual object DownloadsPlatformDownloader {
         val scope = CoroutineScope(job + Dispatchers.IO)
 
         scope.launch {
-            val destination = File(downloadsDir, request.destinationFileName)
-            val tempFile = File(downloadsDir, "${request.destinationFileName}.part")
+            val destination = fileFor(request.destinationFileName)
+            val tempFile = fileFor("${request.destinationFileName}.part")
 
             try {
                 var resumeFromBytes = tempFile.takeIf { it.exists() }?.length()?.coerceAtLeast(0L) ?: 0L
@@ -123,7 +127,7 @@ internal actual object DownloadsPlatformDownloader {
     }
 
     actual fun removePartialFile(destinationFileName: String): Boolean {
-        val tempFile = File(downloadsDir, "$destinationFileName.part")
+        val tempFile = fileFor("$destinationFileName.part")
         if (!tempFile.exists()) return true
         return runCatching { tempFile.delete() }.getOrDefault(false)
     }
@@ -137,11 +141,12 @@ internal actual object DownloadsPlatformDownloader {
         val fileName = destinationFileName.trim().takeIf { it.isNotBlank() }
             ?: localFileUri?.toLocalFileOrNull()?.name?.takeIf { it.isNotBlank() }
             ?: return null
-        return File(downloadsDir, fileName).takeIf { it.exists() }?.toURI()?.toString()
+        return fileFor(fileName).takeIf { it.exists() }?.toURI()?.toString()
     }
 
     actual fun openDownloadsDirectory(): Boolean {
-        val directory = downloadsDir
+        val directory = com.nuvio.app.nawflix.Nawflix.platform.downloadFolder()
+            ?.let(::File)?.takeIf { it.isDirectory } ?: downloadsDir
         val desktop = runCatching { Desktop.getDesktop() }.getOrNull()
 
         if (desktop != null && Desktop.isDesktopSupported() && desktop.isSupported(Desktop.Action.OPEN)) {

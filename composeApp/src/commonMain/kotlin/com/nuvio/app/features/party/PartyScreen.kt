@@ -1,5 +1,7 @@
 package com.nuvio.app.features.party
 
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -352,7 +354,8 @@ private fun JoinContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 24.dp),
+            .padding(top = 8.dp, bottom = 24.dp)
+            .partyPane(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -565,7 +568,8 @@ private fun JoinedContent(party: ActiveParty) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp, bottom = 24.dp),
+            .padding(top = 48.dp, bottom = 24.dp)
+            .partyPane(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -604,7 +608,8 @@ private fun PartyContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 24.dp),
+            .padding(top = 8.dp, bottom = 24.dp)
+            .partyPane(),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         MediaHeader(party.media)
@@ -640,3 +645,7 @@ private fun PartyContent(
         }
     }
 }
+
+/** The pane of glass that holds what the page is about. */
+private fun Modifier.partyPane(): Modifier =
+    if (Glass.on) softSurface(30.dp).padding(horizontal = 30.dp, vertical = 26.dp) else this

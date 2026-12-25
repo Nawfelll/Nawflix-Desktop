@@ -1,5 +1,9 @@
 package com.nuvio.app
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
+import com.nuvio.app.nawflix.soft
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -44,6 +48,9 @@ internal fun RootTabHost(
         val tabStateHolder = rememberSaveableStateHolder()
         val visitedTabs = remember { mutableSetOf<AppScreenTab>() }
         val displayedTabs = remember(selectedTab) { (visitedTabs + selectedTab).toList() }
+        // The first page is simply there; the next ones settle in.
+        val arrival = remember(selectedTab) { Animatable(if (!Glass.on || visitedTabs.isEmpty()) 1f else 0f) }
+        LaunchedEffect(arrival) { arrival.animateTo(1f, soft()) }
         SideEffect { visitedTabs += selectedTab }
 
         Layout(
@@ -63,7 +70,7 @@ internal fun RootTabHost(
         ) { measurables, constraints ->
             val placeable = measurables[displayedTabs.indexOf(selectedTab)].measure(constraints)
             layout(placeable.width, placeable.height) {
-                placeable.placeRelative(0, 0)
+                placeable.placeRelativeWithLayer(0, 0) { alpha = arrival.value }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -96,13 +97,21 @@ internal fun LazyListScope.appearanceSettingsContent(
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = "Sons de l’interface",
-                        description = "Sons discrets de navigation, de validation et de retour, et son de démarrage.",
+                        description = "Sons discrets de navigation, de validation et de retour.",
                         checked = sounds,
                         isTablet = isTablet,
                         onCheckedChange = {
                             Nawflix.platform.soundsEnabled = it
                             sounds = it
                         },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = "Ancienne interface",
+                        description = "Revient à l’affichage d’avant. Attention : cette ancienne interface ne sera plus jamais mise à jour.",
+                        checked = Glass.old,
+                        isTablet = isTablet,
+                        onCheckedChange = { Glass.old = it },
                     )
                 }
                 if (AppIconPlatform.isSupported) {

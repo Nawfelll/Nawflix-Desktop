@@ -1,5 +1,9 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.nawflix.filmGround
+import com.nuvio.app.nawflix.FilmTint
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.softSurface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
@@ -76,11 +80,12 @@ import com.nuvio.app.navigation.LocalNativeNavigationBarHidden
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 @Composable
-fun NuvioScreen(
+internal fun NuvioScreen(
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = MaterialTheme.nuvio.spacing.screenHorizontal,
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
+    tint: FilmTint? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -88,7 +93,7 @@ fun NuvioScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.colors.background),
+            .filmGround(tint, tokens.colors.background),
     ) {
         LazyColumn(
             state = listState,
@@ -131,8 +136,8 @@ fun NuvioSurfaceCard(
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = tokens.colors.surface,
+        modifier = modifier.fillMaxWidth().softSurface(NuvioTokens.Radius.card),
+        color = if (Glass.on) Color.Transparent else tokens.colors.surface,
         shape = tokens.shapes.card,
         tonalElevation = tonalElevation.dp,
         shadowElevation = tokens.elevation.flat,
@@ -362,12 +367,13 @@ fun NuvioInputField(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.nuvio.shapes.compactCard,
     trailingContent: (@Composable (() -> Unit))? = null,
+    radius: Dp = NuvioTokens.Radius.compactCard,
 ) {
     val tokens = MaterialTheme.nuvio
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().softSurface(radius),
         singleLine = true,
         shape = shape,
         placeholder = {
@@ -381,9 +387,9 @@ fun NuvioInputField(
         trailingIcon = trailingContent,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.borderFocus,
-            unfocusedBorderColor = tokens.colors.borderDefault,
-            focusedContainerColor = tokens.colors.surfaceCard,
-            unfocusedContainerColor = tokens.colors.surfaceCard,
+            unfocusedBorderColor = if (Glass.on) Color.Transparent else tokens.colors.borderDefault,
+            focusedContainerColor = if (Glass.on) Color.Transparent else tokens.colors.surfaceCard,
+            unfocusedContainerColor = if (Glass.on) Color.Transparent else tokens.colors.surfaceCard,
             cursorColor = tokens.colors.accent,
         ),
     )

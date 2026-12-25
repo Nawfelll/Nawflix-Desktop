@@ -1,5 +1,15 @@
 package com.nuvio.app.features.home
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.app.nawflix.NawflixButton
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.rememberFilmTint
+import com.nuvio.app.nawflix.LocalFilmTint
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -132,6 +142,7 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
+    onDiscoverClick: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
@@ -149,7 +160,17 @@ fun HomeScreen(
     }
 
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
-    val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    val catalogHomeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
+    // Once something was watched, the home page only shows recommendations.
+    val recommended by com.nuvio.app.nawflix.Recommendations.home.collectAsStateWithLifecycle()
+    val homeUiState = recommended?.let { reco ->
+        catalogHomeUiState.copy(
+            isLoading = reco.sections.isEmpty(),
+            heroItems = reco.hero,
+            sections = reco.sections,
+            errorMessage = null,
+        )
+    } ?: catalogHomeUiState
     val homeHeroState = rememberHomeHeroState(homeUiState.heroItems)
     val homeSettingsUiState by remember {
         HomeCatalogSettingsRepository.snapshot()
@@ -873,6 +894,12 @@ fun HomeScreen(
         onFirstCatalogRendered?.invoke()
     }
 
+    LaunchedEffect(watchedUiState.items.size, watchProgressUiState.entries.size, addonManifestsLoading, activeProfileId) {
+        if (!addonManifestsLoading) {
+            com.nuvio.app.nawflix.Recommendations.refresh(watchedUiState.items, watchProgressUiState.entries, enabledAddons.size)
+        }
+    }
+
     val visibleCollections = remember(collections) {
         collections.filter { it.folders.isNotEmpty() }
     }
@@ -910,7 +937,7 @@ fun HomeScreen(
             resolvedBadgeInputs.value = inputs
         }
     }
-    val hasRenderableCollectionRows = remember(enabledHomeItems, collectionsMap) {
+    val hasRenderableCollectionRows = recommended == null && remember(enabledHomeItems, collectionsMap) {
         enabledHomeItems.any { item ->
             item.isCollection && collectionsMap[item.key] != null
         }
@@ -993,11 +1020,15 @@ fun HomeScreen(
             topChromePadding
         }
 
+        val filmTint = rememberFilmTint()
+        val rows = homeRowLimit(taken = listOf(continueWatchingItems, upcomingItems).count { continueWatchingPreferences.isVisible && it.isNotEmpty() })
+        CompositionLocalProvider(LocalFilmTint provides filmTint) {
         NuvioScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,
             topPadding = effectiveTopPadding,
             listState = homeListState,
+            tint = filmTint,
         ) {
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
@@ -1180,7 +1211,24 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
-                    keyedEnabledHomeItems.forEach { keyedSettingsItem ->
+                    recommended?.sections?.take(rows)?.forEach { section ->
+                        item(key = section.key, contentType = "catalog") {
+                            HomeCatalogRowSection(
+                                section = section,
+                                entries = if (isDesktop) section.items else section.items.take(homeCatalogPreviewLimit),
+                                modifier = Modifier.padding(bottom = 12.dp),
+                                sectionPadding = homeSectionPadding,
+                                onViewAllClick = null,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                onPosterClick = onPosterClick,
+                                onPosterLongClick = onPosterLongClick,
+                            )
+                        }
+                    }
+                    if (recommended == null) keyedEnabledHomeItems.filter { keyed ->
+                        collectionsMap[keyed.value.key] != null || sectionsMap[keyed.value.key]?.items?.isNotEmpty() == true
+                    }.take(rows).forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {
                             val collection = collectionsMap[settingsItem.key]
@@ -1224,11 +1272,27 @@ fun HomeScreen(
                             }
                         }
                     }
+                    if (Glass.on && onDiscoverClick != null) {
+                        item(key = "home_discover", contentType = "discover") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 28.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                NawflixButton(stringResource(Res.string.compose_search_discover_title), onDiscoverClick, icon = Icons.Rounded.Explore)
+                            }
+                        }
+                    }
                 }
             }
         }
+        }
     }
 }
+
+/** The rows left for the catalogues, so that the home stays short. The rest is in « Découvrir ». */
+private fun homeRowLimit(taken: Int): Int = if (Glass.on) (HOME_ROWS - taken).coerceAtLeast(3) else Int.MAX_VALUE
+
+private const val HOME_ROWS = 6
 
 private fun LazyListScope.homeContinueWatchingSections(
     preferences: ContinueWatchingPreferencesUiState,

@@ -9,7 +9,7 @@ import javax.sound.sampled.DataLine
 import kotlin.math.roundToInt
 
 /**
- * The same sounds as Nawflix TV: intro from Mixkit (https://mixkit.co), interface from the SND01 kit
+ * The interface sounds of Nawflix TV, from the SND01 kit
  * (https://snd.dev). Every call returns at once, the sound card is only touched on one background thread.
  */
 internal object UiSounds {
@@ -28,7 +28,6 @@ internal object UiSounds {
         }
 
     private fun volume(cue: NawflixCue) = when (cue) {
-        NawflixCue.INTRO -> .5f
         NawflixCue.TAB -> .16f
         NawflixCue.SELECT -> .28f
         NawflixCue.BACK -> .18f

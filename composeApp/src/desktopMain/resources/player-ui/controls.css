@@ -1558,6 +1558,99 @@ button:disabled {
   transition: width 900ms cubic-bezier(.4, 0, .2, 1);
 }
 
+.button-name {
+  position: fixed;
+  z-index: 60;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: #17161b;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 240ms cubic-bezier(.2, 0, 0, 1), transform 240ms cubic-bezier(.2, 0, 0, 1);
+}
+
+.button-name.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* The launch of a film: its logo fills gently, then the picture gives way to the video. */
+.opening-overlay.gentle {
+  background: #000;
+  transition: opacity 480ms cubic-bezier(.2, 0, 0, 1) 160ms;
+}
+
+.opening-overlay.gentle.visible {
+  transition: opacity 120ms ease;
+}
+
+.opening-overlay.gentle::before {
+  display: none;
+}
+
+.opening-overlay.gentle .opening-artwork {
+  object-position: right top;
+  filter: none;
+  transform: scale(var(--opening-zoom, 1));
+  animation: none !important;
+  transition: opacity 200ms ease;
+}
+
+.opening-overlay.gentle .opening-scrim {
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, .3),
+    rgba(0, 0, 0, .5),
+    rgba(0, 0, 0, .65),
+    rgba(0, 0, 0, .85)
+  );
+}
+
+.opening-overlay.gentle .opening-logo-slot,
+.opening-overlay.gentle .opening-logo-fill {
+  width: 320px;
+  max-width: min(78vw, 320px);
+}
+
+.opening-overlay.gentle .opening-logo {
+  filter: none;
+  transform: none;
+  animation: none !important;
+  transition: opacity 200ms ease;
+}
+
+.opening-overlay.gentle .opening-logo.image-loaded {
+  opacity: .25;
+}
+
+.opening-overlay.gentle .opening-logo-fill-clip {
+  width: var(--opening-fill, 0%);
+}
+
+.opening-overlay.gentle .opening-title {
+  animation: none !important;
+  text-shadow: none;
+  background: linear-gradient(90deg, #fff var(--opening-fill, 0%), rgba(255, 255, 255, .25) var(--opening-fill, 0%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.opening-overlay.gentle .opening-status {
+  position: absolute;
+  top: calc(50% + 90px);
+  left: 0;
+  color: rgba(255, 255, 255, .6);
+}
+
 @keyframes opening-logo-pulse {
   to {
     transform: scale(1.04);
@@ -1647,6 +1740,35 @@ button:disabled {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Father Christmas stands where the paused film stopped. The lane has no height: it lies along the bottom of the bar. */
+.sleigh-lane {
+  position: relative;
+  height: 0;
+  pointer-events: none;
+}
+
+.sleigh {
+  --sleigh-width: 118px;
+  position: absolute;
+  bottom: 9px;
+  left: clamp(0px, calc(var(--at, 0%) - var(--sleigh-width) / 2), calc(100% - var(--sleigh-width)));
+  width: var(--sleigh-width);
+  height: auto;
+  display: block;
+  opacity: 0;
+  transform: translateX(-14px);
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.player.christmas .scrub {
+  margin-top: 30px;
+}
+
+.player.sleigh-visible .sleigh {
+  opacity: 1;
+  transform: none;
 }
 
 .chapter-marks {
@@ -3786,4 +3908,10 @@ svg {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Night mode lit. */
+.action.night-action[aria-pressed="true"] {
+  color: #f7a8c4;
+  background: rgba(247, 168, 196, .18);
 }

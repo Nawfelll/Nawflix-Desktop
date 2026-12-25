@@ -65,7 +65,7 @@ private var introPlayed = false
 private const val INTRO_MIN_MS = 1_750L
 private const val INTRO_MAX_WAIT_MS = 8_000L
 
-/** Covers the app with the intro and its sound, then fades out once the app behind is [ready]. */
+/** Covers the app with the silent intro, then fades out once the app behind is [ready]. */
 @Composable
 fun NawflixStartup(ready: Boolean, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(!introPlayed) }
@@ -74,7 +74,6 @@ fun NawflixStartup(ready: Boolean, modifier: Modifier = Modifier) {
     val isReady by rememberUpdatedState(ready)
     LaunchedEffect(Unit) {
         introPlayed = true
-        Nawflix.platform.play(NawflixCue.INTRO)
         delay(INTRO_MIN_MS)
         withTimeoutOrNull(INTRO_MAX_WAIT_MS) { snapshotFlow { isReady }.first { it } }
         opacity.animateTo(0f, tween(260))

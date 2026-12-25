@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,8 +65,9 @@ fun NuvioDropdownChip(
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
+                .softSurface(NuvioTokens.Radius.compactCard)
                 .clip(tokens.shapes.compactCard)
-                .background(tokens.colors.surface)
+                .background(if (Glass.on) Color.Transparent else tokens.colors.surface)
                 .then(
                     if (enabled) {
                         Modifier.clickable { isSheetVisible = true }

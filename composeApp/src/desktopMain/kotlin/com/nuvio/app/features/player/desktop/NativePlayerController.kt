@@ -565,6 +565,11 @@ internal class NativePlayerController(
                 }
             }
             "dragWindow" -> NativePlayerBridge.beginWindowDrag(handle)
+            "toggleNight" -> {
+                NightMode.enabled = !NightMode.enabled
+                NightMode.apply(handle)
+                updateControls(controlsState)
+            }
             "volumeChange" -> setFallbackVolume(value.toFloat())
             "volumeChangeTemporary" -> setTemporaryVolume(value.toFloat())
             "setPlaybackSpeed" -> {
@@ -1121,6 +1126,7 @@ internal class NativePlayerController(
 
     private fun applyPendingSubtitleSettings() {
         val current = handle.takeIf { it != 0L } ?: return
+        NightMode.apply(current)
         pendingSubtitleDelayMs?.let { delayMs ->
             NativePlayerBridge.setSubtitleDelayMs(current, delayMs)
         }
@@ -1568,6 +1574,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("openingProgress", openingProgress)
         append(',')
+        appendJsonField("openingStartedAtMs", openingStartedAtMs)
+        append(',')
         appendJsonField("skipPromptVisible", skipPromptVisible)
         append(',')
         appendJsonField("skipPromptLabel", skipPromptLabel)
@@ -1595,6 +1603,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonField("nextEpisodePlayable", nextEpisodePlayable)
         append(',')
         appendJsonField("zapLabel", zapLabel)
+        append(',')
+        appendJsonField("nightMode", NightMode.enabled)
         append(',')
         appendJsonField("showSubmitIntro", showSubmitIntro)
         append(',')

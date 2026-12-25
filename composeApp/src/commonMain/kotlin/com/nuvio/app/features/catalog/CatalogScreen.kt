@@ -1,5 +1,6 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.nawflix.MoreComing
 import com.nuvio.app.core.ui.rememberAnimatedArtworkAnimation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -523,8 +524,6 @@ private fun CatalogLoadingFooter() {
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        NuvioLoadingIndicator(
-            modifier = Modifier.size(22.dp),
-        )
+        MoreComing(22.dp)
     }
 }

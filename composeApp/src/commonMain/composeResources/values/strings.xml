@@ -2573,6 +2573,7 @@
     <string name="settings_group_watch">Media</string>
     <string name="settings_group_services">Services</string>
     <string name="settings_group_system">System</string>
+    <string name="settings_group_letterboxd">Letterboxd</string>
     <string name="compose_settings_page_layout">Layout</string>
     <string name="compose_settings_root_layout_description">Home, cards, details, streams, and navigation</string>
     <string name="compose_settings_root_about_description">App info, updates, and acknowledgements</string>
@@ -2619,4 +2620,6 @@
     <string name="subtitle_shadow_opacity">Shadow opacity</string>
     <string name="subtitle_shadow_size">Shadow size</string>
     <string name="subtitle_reset_appearance">Reset appearance</string>
+    <string name="settings_group_picture_sound">Picture and sound</string>
+    <string name="settings_group_advanced">Advanced</string>
 </resources>

@@ -1,5 +1,9 @@
 const root = document.getElementById("playerRoot");
 const seek = document.getElementById("seek");
+const sleighLane = document.getElementById("sleighLane");
+// Christmas decorations stay from the 1st of December to the 6th of January.
+const isChristmasSeason = (day = new Date()) => day.getMonth() === 11 || (day.getMonth() === 0 && day.getDate() <= 6);
+let sleighVisible = false;
 const positionLabel = document.getElementById("position");
 const durationLabel = document.getElementById("duration");
 const timeLabel = document.getElementById("timeLabel");
@@ -27,6 +31,7 @@ const nextEpisodeButton = document.getElementById("nextEpisodeButton");
 const nextEpisodeButtonLabel = document.getElementById("nextEpisodeButtonLabel");
 const zapButton = document.getElementById("zapButton");
 const zapButtonLabel = document.getElementById("zapButtonLabel");
+const nightButton = document.getElementById("nightButton");
 const fullscreenButton = document.getElementById("fullscreenButton");
 const pipButton = document.getElementById("pipButton");
 const fullscreenIcon = document.getElementById("fullscreenIcon");
@@ -845,6 +850,7 @@ const setProgress = (positionMs, durationMs, bufferedPositionMs) => {
     Math.max(0, Math.min(100, bufferedPositionMs / durationMs * 100)) : 0;
   seek.value = Math.round(percent * 10);
   seek.style.setProperty("--progress", `${percent}%`);
+  sleighLane.style.setProperty("--at", `${percent}%`);
   seek.style.setProperty("--bufferProgress", `${bufferPercent}%`);
   positionLabel.textContent = formatTime(positionMs);
   durationLabel.textContent = formatTime(durationMs);
@@ -899,7 +905,8 @@ const setActionButtonLabel = (command, label) => {
   const text = String(label || "").trim();
   if (!text) return;
   button.setAttribute("aria-label", text);
-  button.setAttribute("title", text);
+  if (openingGentle) button.removeAttribute("title");
+  else button.setAttribute("title", text);
 };
 
 const setImageVisualState = (element, stateName) => {
@@ -2440,6 +2447,36 @@ const trackListSignature = tracks =>
     ].join(":"))
     .join("|");
 
+// The launch of a film, continued from the search screen (FilmLaunch.kt): same sizes, same curves.
+let openingGentle = true;
+let openingStartedAt = 0;
+let openingLeftAt = 0;
+let openingFill = 0;
+let openingFrame = 0;
+const OPENING_LEAVE_MS = 200;
+
+const drawGentleOpening = () => {
+  openingFrame = 0;
+  const now = Date.now();
+  const elapsed = Math.max(0, now - openingStartedAt);
+  let shown = openingFill;
+  if (openingLeftAt) {
+    // The film is there: the logo ends its filling while the picture gives way.
+    shown += (1 - shown) * Math.min(1, (now - openingLeftAt) / OPENING_LEAVE_MS);
+  } else {
+    // Without a real progress, Number(null) would read as « nothing yet » and leave the logo empty.
+    const progress = state.openingProgress == null ? null : normalizedOpeningProgress();
+    shown = openingFill = progress === null ? .92 * (1 - Math.exp(-elapsed / 3500)) : progress;
+  }
+  openingOverlay.style.setProperty("--opening-fill", `${(shown * 100).toFixed(2)}%`);
+  openingOverlay.style.setProperty("--opening-zoom", (1 + .06 * (1 - Math.exp(-elapsed / 9000))).toFixed(5));
+  if (openingLeftAt && now - openingLeftAt > OPENING_LEAVE_MS + 500) {
+    openingStartedAt = 0;
+    return;
+  }
+  openingFrame = requestAnimationFrame(drawGentleOpening);
+};
+
 const renderOpeningOverlay = suppress => {
   const progress = normalizedOpeningProgress();
   const artworkUrl = setImageSource(openingArtwork, state.openingArtwork);
@@ -2452,7 +2489,7 @@ const renderOpeningOverlay = suppress => {
   const showOpening = Boolean(!suppress && wantsOpening && state.isLoading);
   const titleText = String(state.openingTitle || state.title || "").trim();
   const messageText = String(state.openingMessage || "").trim();
-  const showHorizontalProgress = hasProgress && !logoUrl;
+  const showHorizontalProgress = hasProgress && !logoUrl && !openingGentle;
 
   root.classList.toggle("opening-active", showOpening);
   openingOverlay.classList.toggle("visible", showOpening);
@@ -2462,12 +2499,25 @@ const renderOpeningOverlay = suppress => {
   openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");
   syncFullscreenButtons();
 
+  const gentle = openingBootstrap || Number(state.openingStartedAtMs) > 0 || (openingGentle && !showOpening);
+  openingGentle = gentle;
+  openingOverlay.classList.toggle("gentle", gentle);
+  if (gentle) {
+    if (showOpening) {
+      openingStartedAt = Number(state.openingStartedAtMs) || Date.now();
+      openingLeftAt = 0;
+    } else if (openingStartedAt && !openingLeftAt) {
+      openingLeftAt = Date.now();
+    }
+    if (openingStartedAt && !openingFrame) drawGentleOpening();
+  }
+
   openingLogoSlot.hidden = !logoUrl;
-  openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
+  if (!gentle) openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
 
   openingTitle.textContent = titleText;
   openingTitle.hidden = Boolean(logoUrl || !titleText);
-  openingSpinner.hidden = Boolean(logoUrl || titleText);
+  openingSpinner.hidden = Boolean(gentle || logoUrl || titleText);
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
   openingMessage.textContent = messageText;
@@ -2742,6 +2792,11 @@ const renderChrome = () => {
   root.classList.toggle("pip-mode", Boolean(state.isInPip));
   if (!state.isInPip && isPipLocked) setPipLocked(false);
   root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
+  // Loading after a jump made while paused changes nothing.
+  if (isPlaying) sleighVisible = false;
+  else if (!state.isLoading) sleighVisible = isChristmasSeason() && state.durationMs > 0;
+  root.classList.toggle("christmas", isChristmasSeason());
+  root.classList.toggle("sleigh-visible", sleighVisible);
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("info-open", activeModal === "streamInfo");
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
@@ -2815,6 +2870,7 @@ const renderChrome = () => {
     zapButton.setAttribute("aria-label", state.zapLabel || "Zap");
     if (zapButtonLabel) zapButtonLabel.textContent = state.zapLabel || "Zap";
   }
+  if (nightButton) nightButton.setAttribute("aria-pressed", String(Boolean(state.nightMode)));
   syncFullscreenButtons();
   backButton.setAttribute("aria-label", state.closeLabel || "Close player");
   submitIntroButton.setAttribute("aria-label", state.submitIntroLabel || "Submit Intro");
@@ -3184,6 +3240,11 @@ document.querySelectorAll("[data-command]").forEach(button => {
       }
       requestPlaybackState("setPlaybackState", true);
       return;
+    }
+    if (command === "toggleNight") {
+      // Kept in the state: the next redraw would otherwise put the button out again.
+      state = { ...state, nightMode: !state.nightMode };
+      button.setAttribute("aria-pressed", String(state.nightMode));
     }
     if (command === "audio") {
       openPlayerModal("audio");
@@ -4431,6 +4492,39 @@ document.addEventListener("keydown", event => {
   showCommandToast(command);
   send(command, 0);
 });
+
+// The name of a button that only has a picture, over it while the mouse is on it.
+const buttonName = document.createElement("div");
+buttonName.className = "button-name";
+buttonName.setAttribute("aria-hidden", "true");
+root.appendChild(buttonName);
+let namedButton = null;
+
+const nameButton = button => {
+  if (button === namedButton) return;
+  namedButton = button;
+  const text = button && String(button.getAttribute("aria-label") || "").trim();
+  const written = button && [...button.querySelectorAll("span")].some(span => span.offsetWidth > 0);
+  if (!openingGentle || !text || written) {
+    buttonName.classList.remove("visible");
+    return;
+  }
+  buttonName.textContent = text;
+  const place = button.getBoundingClientRect();
+  const half = buttonName.offsetWidth / 2 + 10;
+  const middle = place.left + place.width / 2;
+  buttonName.style.left = `${Math.max(half, Math.min(window.innerWidth - half, middle))}px`;
+  const above = place.top - buttonName.offsetHeight - 10;
+  buttonName.style.top = `${above > 8 ? above : place.bottom + 10}px`;
+  buttonName.classList.add("visible");
+};
+
+document.addEventListener("pointerover", event => {
+  const target = event.target instanceof Element ? event.target : null;
+  nameButton(target && target.closest(".header-button, .opening-button, .action, .volume-button"));
+});
+document.addEventListener("pointerdown", () => buttonName.classList.remove("visible"));
+document.documentElement.addEventListener("pointerleave", () => nameButton(null));
 
 setProgress(0, 0, 0);
 focusShortcutRoot();

@@ -93,8 +93,8 @@ internal fun settingsSearchEntries(
 ): List<SettingsSearchEntry> {
     val accountCategory = stringResource(SettingsCategory.You.labelRes)
     val generalCategory = stringResource(SettingsCategory.Look.labelRes)
-    val aboutCategory = stringResource(SettingsCategory.System.labelRes)
-    val advancedCategory = stringResource(SettingsCategory.System.labelRes)
+    val aboutCategory = stringResource(SettingsCategory.System.menuLabelRes)
+    val advancedCategory = stringResource(SettingsCategory.System.menuLabelRes)
 
     val accountPage = stringResource(Res.string.compose_settings_page_account)
     val trackingPage = stringResource(Res.string.compose_settings_page_tracking)
@@ -119,7 +119,7 @@ internal fun settingsSearchEntries(
     val tmdbPage = stringResource(Res.string.compose_settings_page_tmdb_enrichment)
     val mdbListPage = stringResource(Res.string.compose_settings_page_mdblist_ratings)
 
-    val categories = SettingsCategory.entries.associateWith { stringResource(it.labelRes) }
+    val categories = SettingsCategory.entries.associateWith { stringResource(it.menuLabelRes) }
     val pageTitles = SettingsPage.entries.associateWith { stringResource(it.titleRes) }
     val playerSettings by remember {
         PlayerSettingsRepository.ensureLoaded()
@@ -143,7 +143,7 @@ internal fun settingsSearchEntries(
             description = description,
             page = page,
             section = section,
-            category = (target as? SettingsSearchTarget.Page)?.page?.category?.let(categories::getValue) ?: category,
+            category = (target as? SettingsSearchTarget.Page)?.page?.menuCategory?.let(categories::getValue) ?: category,
             icon = target.icon,
             target = target,
         )
@@ -827,7 +827,7 @@ internal fun settingsSearchEntries(
     }
 
     val detailAppearanceSection = stringResource(Res.string.settings_meta_section_appearance)
-    if (supportsPosterNavigationMotion) {
+    if (supportsPosterNavigationMotion && !isDesktop) {
         addRow(
             page = SettingsPage.MetaScreen,
             key = "meta-poster-transition",

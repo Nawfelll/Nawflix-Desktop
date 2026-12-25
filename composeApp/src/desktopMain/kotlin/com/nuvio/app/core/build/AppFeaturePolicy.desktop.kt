@@ -7,7 +7,7 @@ private val isWindowsDesktop = System.getProperty("os.name")
 actual object AppFeaturePolicy {
     actual val pluginsEnabled: Boolean = true
     actual val downloadsEnabled: Boolean = true
-    actual val notificationsEnabled: Boolean = false
+    actual val notificationsEnabled: Boolean = true
     actual val supportersContributorsPageEnabled: Boolean = true
     actual val donationActionsEnabled: Boolean = true
     actual val donationProgressEnabled: Boolean = false

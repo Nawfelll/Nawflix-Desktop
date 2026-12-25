@@ -1,5 +1,12 @@
 package com.nuvio.app
 
+import androidx.navigation3.ui.defaultPopTransitionSpec
+import androidx.navigation3.ui.defaultTransitionSpec
+import com.nuvio.app.nawflix.softPage
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.FilmOpening
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Block
 import kotlinx.coroutines.Job
 import com.nuvio.app.nawflix.toPlaylistItem
 import com.nuvio.app.nawflix.fitsPlaylist
@@ -243,8 +250,8 @@ internal fun MainAppContent(
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
         }.collectAsStateWithLifecycle()
-        val posterNavigationEnabled = supportsPosterNavigationMotion &&
-            metaScreenSettings.posterTransitionEnabled && onNavigate == null
+        val posterNavigationEnabled = supportsPosterNavigationMotion && onNavigate == null &&
+            (if (isDesktop) FilmOpening.enabled else metaScreenSettings.posterTransitionEnabled)
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
                 if (key is AppRoute) disposeRoute(key)
@@ -449,7 +456,7 @@ internal fun MainAppContent(
                 searchScrollToTopRequests.tryEmit(Unit)
             }
             AppScreenTab.Library -> libraryScrollToTopRequests.tryEmit(Unit)
-            AppScreenTab.Playlists -> Unit
+            AppScreenTab.Playlists, AppScreenTab.Discover -> Unit
             AppScreenTab.Settings -> settingsRootActionRequests.tryEmit(Unit)
         }
     }
@@ -1470,6 +1477,8 @@ internal fun MainAppContent(
                         routeDisposalDecorator,
                     ),
                     sharedTransitionScope = this@SharedTransitionLayout,
+                    transitionSpec = if (Glass.on) ({ softPage(back = false) }) else defaultTransitionSpec(),
+                    popTransitionSpec = if (Glass.on) ({ softPage(back = true) }) else defaultPopTransitionSpec(),
                     entryProvider = entryProvider<NavKey> {
                 entry<TabsRoute> {
                     MainTabsDestination(
@@ -1502,11 +1511,13 @@ internal fun MainAppContent(
                             AppTabActions(
                                 onCatalogClick = onCatalogClick,
                                 onPosterClick = navController::openPreview,
+                                onDiscoverClick = { activateTab(AppScreenTab.Discover) },
                                 onPlaylistPlay = ::startChannel,
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
                                 onLibraryPosterClick = { item ->
+                                    FilmOpening.remember(item.toMetaPreview())
                                     navController.navigate(
                                         DetailRoute(type = item.type, id = item.id, title = item.name),
                                     )
@@ -1675,7 +1686,7 @@ internal fun MainAppContent(
                     EntityDestination(route = route, navController = navController)
                 }
                 entry<StreamRoute>(
-                    metadata = if (isDesktop) {
+                    metadata = if (isDesktop && !Glass.on) {
                         NavDisplay.transitionSpec {
                             fadeIn(animationSpec = tween(160)) togetherWith
                                 fadeOut(animationSpec = tween(160))
@@ -1717,26 +1728,28 @@ internal fun MainAppContent(
                             onDispose { visiblePlayerEntries -= 1 }
                         }
                     }
-                    PlayerDestination(
-                        route = route,
-                        navController = navController,
-                        externalPlayerId = playerSettingsUiState.externalPlayerId,
-                        externalPlayerNotConfiguredText = externalPlayerNotConfiguredText,
-                        externalPlayerFailedText = externalPlayerFailedText,
-                        onExternalPlayerLaunch = { launch -> lastExternalPlayerLaunch = launch },
-                        launchExternalPlayer = launchExternalPlayer,
-                        openExternalStreamUrl = ::openExternalStreamUrl,
-                        onSystemBackHandlerChanged = { playerRoute, handler ->
-                            if (handler == null) {
-                                if (registeredPlayerSystemBack?.first == playerRoute) {
-                                    registeredPlayerSystemBack = null
+                    com.nuvio.app.nawflix.CinemaPreShow(route.launchId) {
+                        PlayerDestination(
+                            route = route,
+                            navController = navController,
+                            externalPlayerId = playerSettingsUiState.externalPlayerId,
+                            externalPlayerNotConfiguredText = externalPlayerNotConfiguredText,
+                            externalPlayerFailedText = externalPlayerFailedText,
+                            onExternalPlayerLaunch = { launch -> lastExternalPlayerLaunch = launch },
+                            launchExternalPlayer = launchExternalPlayer,
+                            openExternalStreamUrl = ::openExternalStreamUrl,
+                            onSystemBackHandlerChanged = { playerRoute, handler ->
+                                if (handler == null) {
+                                    if (registeredPlayerSystemBack?.first == playerRoute) {
+                                        registeredPlayerSystemBack = null
+                                    }
+                                } else {
+                                    registeredPlayerSystemBack = playerRoute to handler
                                 }
-                            } else {
-                                registeredPlayerSystemBack = playerRoute to handler
-                            }
-                        },
-                        onOpenPartyMedia = ::openPartyMedia,
-                    )
+                            },
+                            onOpenPartyMedia = ::openPartyMedia,
+                        )
+                    }
                 }
                 entry<CatalogRoute> { route ->
                     CatalogDestination(
@@ -2059,7 +2072,22 @@ internal fun MainAppContent(
                                     onSelected = { correctionCandidate = preview },
                                 ),
                             )
-                        }.orEmpty(),
+                        }.orEmpty() + if (com.nuvio.app.nawflix.Recommendations.reason(preview) != null) {
+                            listOf(
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.HelpOutline,
+                                    label = "Pourquoi ce film ?",
+                                    onSelected = { com.nuvio.app.nawflix.Recommendations.asked = preview },
+                                ),
+                                PosterZoomOverlayAction(
+                                    icon = Icons.Default.Block,
+                                    label = "Ne plus me proposer",
+                                    onSelected = { com.nuvio.app.nawflix.Recommendations.refuse(preview) },
+                                ),
+                            )
+                        } else {
+                            emptyList()
+                        },
                         hazeState = posterOverlayHazeState,
                         onDismissed = {
                             selectedPosterActionTarget = null
@@ -2068,6 +2096,8 @@ internal fun MainAppContent(
                     )
                 }
             }
+
+            com.nuvio.app.nawflix.WhyDialog()
 
             selectedContinueWatchingForActions?.let { item ->
                 selectedContinueWatchingZoomAnchor?.let { anchor ->

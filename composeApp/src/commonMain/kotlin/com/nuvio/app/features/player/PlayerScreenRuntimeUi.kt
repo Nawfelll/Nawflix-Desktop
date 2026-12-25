@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.nawflix.LaunchClock
+import com.nuvio.app.nawflix.Glass
 import com.nuvio.app.nawflix.PlaylistChannel
 import com.nuvio.app.nawflix.SeriesPlaces
 import androidx.compose.animation.AnimatedVisibility
@@ -209,6 +211,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     val openingOverlayWanted = playerSettingsUiState.showLoadingOverlay &&
         !initialLoadCompleted &&
         errorMessage == null
+    val openingStartedAtMs = remember(openingOverlayWanted) {
+        if (openingOverlayWanted && Glass.on) LaunchClock.join() else 0L
+    }
     val episodeText = if (seasonNumber != null && episodeNumber != null && !episodeTitle.isNullOrBlank()) {
         stringResource(
             Res.string.compose_player_episode_title_format,
@@ -513,6 +518,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         } else null,
         openingProgress = p2pInitialLoadingProgress,
+        openingStartedAtMs = openingStartedAtMs,
         skipPromptVisible = nativeSkipInterval != null && !playerControlsLocked,
         skipPromptLabel = if (nativeSkipAction?.skipsToPostCredits == true) {
             stringResource(Res.string.player_skip_to_post_credits)
@@ -672,6 +678,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         return@PlatformPlayerSurface
                     }
                     if (message != null && !isDesktop && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
+                        return@PlatformPlayerSurface
+                    }
+                    if (message != null && tryNextSourceAfterError(message)) {
                         return@PlatformPlayerSurface
                     }
                     errorMessage = message
@@ -1089,6 +1098,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             val streams = sourceStreamsState.groups.flatMap { it.streams }
             val stream = streams.getOrNull(value.toInt()) ?: return true
             if (requestP2pConsentForPlayerControls(stream = stream, episode = null)) return true
+            otherSources.automatic = false
             switchToSource(stream)
             playerControlsCloseModalsToken += 1
         }
@@ -2056,7 +2066,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             filename = activeSourceFilename,
         ),
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
-        onSourceStreamSelected = { stream -> switchToSource(stream) },
+        onSourceStreamSelected = { stream ->
+            otherSources.automatic = false
+            switchToSource(stream)
+        },
         onReloadSources = {
             val vid = activeVideoId
             if (vid != null) {

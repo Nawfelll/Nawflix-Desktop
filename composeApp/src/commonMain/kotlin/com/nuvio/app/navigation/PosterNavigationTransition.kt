@@ -1,5 +1,7 @@
 package com.nuvio.app.navigation
 
+import com.nuvio.app.nawflix.FilmOpeningPicture
+import com.nuvio.app.nawflix.FilmOpening
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
@@ -94,6 +96,23 @@ private fun PosterNavigationEntry(
         ) {
             if (openingRequest == null || openingRequest.contentReady) {
                 content()
+            }
+            if (incoming && FilmOpening.enabled && !request.contentReady) {
+                // The page grows out of the shape of the poster: the picture is undistorted, the poster is not.
+                FilmOpeningPicture(
+                    type = request.to.type,
+                    id = request.to.id,
+                    modifier = Modifier.graphicsLayer {
+                        val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, request.viewportBounds, request.elapsedMillis)
+                        val squeezedX = bounds.width / size.width
+                        val squeezedY = bounds.height / size.height
+                        if (squeezedX > 0f && squeezedY > 0f) {
+                            val cover = maxOf(squeezedX, squeezedY)
+                            scaleX = cover / squeezedX
+                            scaleY = cover / squeezedY
+                        }
+                    },
+                )
             }
             if (incoming) {
                 PosterNavigationArtwork(request)

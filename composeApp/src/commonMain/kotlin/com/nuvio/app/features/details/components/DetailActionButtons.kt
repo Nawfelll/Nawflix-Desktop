@@ -1,5 +1,18 @@
 package com.nuvio.app.features.details.components
 
+import com.nuvio.app.nawflix.soft
+import com.nuvio.app.nawflix.ButtonName
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.composed
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.LocalGlassBackdrop
+import com.nuvio.app.nawflix.PaleGlass
+import com.nuvio.app.nawflix.liquidGlass
+import com.nuvio.app.nawflix.liquidTouch
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.padding
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -78,6 +91,7 @@ fun DetailActionButtons(
     isTablet: Boolean = false,
     onPlayClick: () -> Unit = {},
     onPlayLongClick: (() -> Unit)? = null,
+    onSagaClick: (() -> Unit)? = null,
 ) {
     val playPainter = appIconPainter(AppIconResource.PlayerPlay)
     val buttonHeight = if (isTablet) 56.dp else 52.dp
@@ -87,14 +101,14 @@ fun DetailActionButtons(
     var actionsExpanded by remember { mutableStateOf(false) }
     val menuProgress by animateFloatAsState(
         targetValue = if (actionsExpanded) 1f else 0f,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = soft(),
         label = "detail_action_menu_progress",
     )
     val hasSecondaryActions = secondaryActions.isNotEmpty()
 
     Box(
         modifier = modifier
-            .widthIn(max = if (isTablet) 520.dp else 420.dp)
+            .widthIn(max = if (onSagaClick != null) 720.dp else if (isTablet) 520.dp else 420.dp)
             .fillMaxWidth()
             .height(buttonHeight),
     ) {
@@ -204,11 +218,18 @@ fun DetailActionButtons(
             }
 
             if (hasSecondaryActions) {
+                val dots = remember { MutableInteractionSource() }
                 Surface(
-                    modifier = Modifier.size(iconButtonSize),
+                    modifier = Modifier
+                        .size(iconButtonSize)
+                        .hoverable(dots)
+                        .liquidTouch(dots)
+                        .glassDisc(!actionsExpanded, iconButtonSize),
                     shape = CircleShape,
                     color = if (actionsExpanded) {
                         MaterialTheme.colorScheme.onBackground
+                    } else if (Glass.on) {
+                        Color.Transparent
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)
                     },
@@ -221,7 +242,7 @@ fun DetailActionButtons(
                     Box(
                         modifier = Modifier
                             .size(iconButtonSize)
-                            .clickable(role = Role.Button) {
+                            .clickable(dots, LocalIndication.current, role = Role.Button) {
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 actionsExpanded = !actionsExpanded
                             },
@@ -236,6 +257,32 @@ fun DetailActionButtons(
                                     rotationZ = 90f * menuProgress
                                 },
                         )
+                        ButtonName(actionsMenuLabel, dots)
+                    }
+                }
+            }
+
+            if (onSagaClick != null) {
+                Spacer(modifier = Modifier.width(12.dp))
+                val saga = remember { MutableInteractionSource() }
+                Surface(
+                    modifier = Modifier
+                        .height(buttonHeight)
+                        .hoverable(saga)
+                        .liquidTouch(saga)
+                        .glassDisc(true, buttonHeight),
+                    shape = playShape,
+                    color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(buttonHeight)
+                            .clickable(saga, LocalIndication.current, role = Role.Button, onClick = onSagaClick)
+                            .padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Regarder la saga", style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     }
                 }
             }
@@ -257,6 +304,7 @@ fun DetailActions(
     onWatchedClick: () -> Unit,
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
+    onSagaClick: (() -> Unit)? = null,
 ) {
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
@@ -293,6 +341,7 @@ fun DetailActions(
         isTablet = isTablet,
         onPlayClick = onPlayClick,
         onPlayLongClick = onPlayLongClick,
+        onSagaClick = onSagaClick,
     )
 }
 
@@ -308,15 +357,18 @@ internal fun DetailIconAction(
     size: Dp,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val source = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier.graphicsLayer {
             alpha = progress
             scaleX = 0.86f + (0.14f * progress)
             scaleY = 0.86f + (0.14f * progress)
-        },
+        }.glassDisc(!active, size),
         shape = CircleShape,
         color = if (active) {
             MaterialTheme.colorScheme.onBackground
+        } else if (Glass.on) {
+            Color.Transparent
         } else {
             MaterialTheme.colorScheme.surfaceVariant
         },
@@ -325,12 +377,14 @@ internal fun DetailIconAction(
         } else {
             MaterialTheme.colorScheme.onSurface
         },
-        tonalElevation = 6.dp,
+        tonalElevation = if (Glass.on) 0.dp else 6.dp,
     ) {
         Box(
             modifier = Modifier
                 .size(size)
                 .combinedClickable(
+                    interactionSource = source,
+                    indication = LocalIndication.current,
                     onClick = onClick,
                     onLongClick = onLongClick,
                     role = Role.Button,
@@ -343,6 +397,14 @@ internal fun DetailIconAction(
                 contentDescription = label,
                 modifier = Modifier.size(21.dp),
             )
+            ButtonName(label, source)
         }
     }
+}
+
+/** The pane of glass under a round or capsule button of the page. */
+internal fun Modifier.glassDisc(shown: Boolean, height: Dp): Modifier = if (!Glass.on || !shown) {
+    this
+} else {
+    composed { liquidGlass(height / 2, LocalGlassBackdrop.current, PaleGlass, shadow = .28f) }
 }

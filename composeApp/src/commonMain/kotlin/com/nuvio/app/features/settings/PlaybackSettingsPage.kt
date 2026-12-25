@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import org.jetbrains.compose.resources.stringResource
 
@@ -22,6 +23,7 @@ internal fun LazyListScope.playbackSettingsContent(
         when (page) {
             SettingsPage.Playback -> {
                 val sections = visiblePlaybackSections(isIos, settings.androidPlaybackEngine, P2pSettingsRepository.isVisible)
+                    .filterNot { isDesktop && it.page in everydayPlaybackPages }
                 SettingsGroup(isTablet = isTablet) {
                     sections.forEachIndexed { index, section ->
                         if (index > 0) SettingsGroupDivider(isTablet = isTablet)
@@ -39,7 +41,10 @@ internal fun LazyListScope.playbackSettingsContent(
             SettingsPage.PlaybackUpNext -> PlaybackUpNextSettings(isTablet, settings)
             SettingsPage.PlaybackSkipSegments -> PlaybackSkipSettings(isTablet, settings)
             SettingsPage.PlaybackInterface -> PlaybackInterfaceSettings(isTablet, settings)
-            SettingsPage.PlaybackAudio -> PlaybackAudioSettings(isTablet, settings)
+            SettingsPage.PlaybackAudio -> {
+                if (com.nuvio.app.isDesktop) com.nuvio.app.nawflix.VolumeEqualSetting()
+                PlaybackAudioSettings(isTablet, settings)
+            }
             SettingsPage.PlaybackSubtitles -> PlaybackSubtitleSettings(isTablet, settings)
             SettingsPage.PlaybackVideo -> PlaybackVideoSettings(isTablet, settings)
             SettingsPage.PlaybackBuffer -> if (!isIos) PlaybackBufferSettings(isTablet, settings)

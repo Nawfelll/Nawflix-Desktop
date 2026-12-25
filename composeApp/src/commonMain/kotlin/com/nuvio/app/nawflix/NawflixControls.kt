@@ -32,8 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.themePalette
 
-private val ButtonShape = RoundedCornerShape(12.dp)
+private val ButtonRadius get() = if (Glass.on) 23.dp else 12.dp
+private val ButtonShape get() = RoundedCornerShape(ButtonRadius)
 private val Ink = Color(0xFF111216)
+
+/** A clear pane, for the buttons. */
+internal val PaleGlass = Color.White.copy(alpha = .12f)
 
 /** White means "under the pointer" and nothing else. At rest: the theme colour, or a quiet translucent block. */
 @Composable
@@ -54,6 +58,7 @@ fun NawflixButton(
     val background = when {
         lit -> Color.White
         primary -> palette.secondary
+        Glass.on -> Color.Transparent
         else -> Color.White.copy(alpha = .14f)
     }
     val content = when {
@@ -65,6 +70,14 @@ fun NawflixButton(
         modifier
             .alpha(if (enabled) 1f else .45f)
             .height(46.dp)
+            .liquidTouch(source)
+            .then(
+                if (Glass.on && !lit && !primary) {
+                    Modifier.liquidGlass(ButtonRadius, LocalGlassBackdrop.current, PaleGlass, shadow = .2f)
+                } else {
+                    Modifier
+                },
+            )
             .clip(ButtonShape)
             .hoverable(source)
             .background(background)

@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.features.player.AutomaticSource
 import com.nuvio.app.nawflix.PlaylistChannel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -571,6 +573,7 @@ internal fun StreamDestination(
         StreamsRepository.consumeAutoPlay()
         StreamsRepository.cancelLoading()
         autoPlayNavigationStarted = true
+        AutomaticSource.url = playerLaunch.sourceUrl
         val launchId = PlayerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
@@ -609,7 +612,7 @@ internal fun StreamDestination(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
         ) {
-            NuvioLoadingIndicator()
+            if (!Glass.on) NuvioLoadingIndicator()
         }
         return
     }

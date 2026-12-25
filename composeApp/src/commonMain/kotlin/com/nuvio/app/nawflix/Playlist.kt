@@ -8,6 +8,8 @@ data class Playlist(
     val id: String,
     val name: String,
     val items: List<PlaylistItem> = emptyList(),
+    /** Discovery: now and then the channel plays a title the playlist does not hold yet. */
+    val discovery: Boolean = false,
 )
 
 /** A film or a series, or a link to another playlist when [type] is [PLAYLIST_TYPE]. */

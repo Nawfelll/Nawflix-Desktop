@@ -1,5 +1,7 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.nawflix.FilmOpening
+import com.nuvio.app.isDesktop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -13,7 +15,7 @@ import com.nuvio.app.supportsPosterNavigationMotion
 
 @Composable
 internal fun Modifier.detailsContentReveal(enabled: Boolean): Modifier {
-    if (!supportsPosterNavigationMotion || !enabled) return this
+    if (!supportsPosterNavigationMotion || !(if (isDesktop) FilmOpening.enabled else enabled)) return this
     val opacity = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         withFrameNanos { }

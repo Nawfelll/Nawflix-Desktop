@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.nawflix.glassBorder
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,14 +27,14 @@ fun Chip(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
-        shape = RoundedCornerShape(NuvioTokens.Radius.md),
-        color = if (selected) tokens.colors.overlaySelected else Color.Transparent,
+        shape = if (Glass.on) RoundedCornerShape(50) else RoundedCornerShape(NuvioTokens.Radius.md),
+        color = if (selected) tokens.colors.overlaySelected else if (Glass.on) Color.White.copy(alpha = .055f) else Color.Transparent,
         contentColor = when {
             !enabled -> tokens.colors.textDisabled
             selected -> tokens.colors.textPrimary
             else -> tokens.colors.textMuted
         },
-        border = BorderStroke(
+        border = if (Glass.on && !selected) glassBorder() else BorderStroke(
             width = tokens.borders.thin,
             color = when {
                 selected -> tokens.colors.borderSelected

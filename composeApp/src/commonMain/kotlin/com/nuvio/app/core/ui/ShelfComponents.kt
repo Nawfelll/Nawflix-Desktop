@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+import com.nuvio.app.nawflix.soft
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -445,8 +448,9 @@ private fun NuvioViewAllPill(
     Box(
         modifier = modifier
             .size(actionSize)
+            .softSurface(NuvioTokens.Radius.xl)
             .background(
-                color = tokens.colors.surface,
+                color = if (Glass.on) Color.Transparent else tokens.colors.surface,
                 shape = RoundedCornerShape(NuvioTokens.Radius.xl),
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
@@ -564,10 +568,14 @@ internal fun Modifier.desktopPosterHoverScale(
     val hovered by interactionSource.collectIsHoveredAsState()
     val scale by animateFloatAsState(
         targetValue = if (hovered) DesktopPosterHoverScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
+        animationSpec = if (Glass.on) {
+            soft()
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
         label = "desktop_poster_hover_scale",
     )
 

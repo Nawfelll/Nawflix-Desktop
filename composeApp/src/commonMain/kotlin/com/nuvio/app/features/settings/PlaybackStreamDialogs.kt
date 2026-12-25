@@ -47,11 +47,6 @@ internal fun StreamAutoPlayModeDialog(
 ) {
     val options = listOf(
         Triple(
-            StreamAutoPlayMode.MANUAL,
-            Res.string.settings_playback_stream_selection_mode_manual,
-            Res.string.settings_playback_stream_selection_mode_manual_description,
-        ),
-        Triple(
             StreamAutoPlayMode.FIRST_STREAM,
             Res.string.settings_playback_stream_selection_mode_first_stream,
             Res.string.settings_playback_stream_selection_mode_first_stream_description,

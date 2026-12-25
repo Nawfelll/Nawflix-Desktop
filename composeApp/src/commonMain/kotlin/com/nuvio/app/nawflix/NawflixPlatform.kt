@@ -10,12 +10,30 @@ interface NawflixPlatform {
     fun save(key: String, value: String) = Unit
     fun play(cue: NawflixCue) = Unit
 
+    /** The liquid glass of [spec], or null where the machine cannot draw it. */
+    fun glassEffect(spec: GlassSpec): androidx.compose.ui.graphics.RenderEffect? = null
+
     var soundsEnabled: Boolean
         get() = false
         set(value) = Unit
 
     /** Sends the playlists to a projector running Nawflix on the same network. */
     suspend fun sendPlaylists(json: String, onStep: (ProjectorStep) -> Unit): ProjectorResult = ProjectorResult.NotFound
+
+    /** Where to save a download: a full path, [fallback] for the usual folder, null when cancelled. */
+    fun chooseDownloadFile(suggestedName: String, fallback: String): String? = fallback
+
+    /** The folder of the last chosen download, null while none was chosen. */
+    fun downloadFolder(): String? = load("download_folder")?.takeIf { it.isNotBlank() }
+
+    /** Lets the user choose a folder. Null when cancelled. */
+    fun chooseFolder(): String? = null
+
+    /** A notification of the system; clicking it opens [folder] when there is one. */
+    fun notify(title: String, message: String, folder: String? = null) = Unit
+
+    /** Lets the user choose a Letterboxd export (.zip or watched.csv) and reads it. Null when nothing was chosen. */
+    suspend fun pickLetterboxdExport(): String? = null
 
     /** Whether films can be read from the disks of this machine. */
     val hasDisks: Boolean
@@ -49,7 +67,7 @@ interface NawflixPlatform {
     fun DiskSettings(isTablet: Boolean) = Unit
 }
 
-enum class NawflixCue { INTRO, TAB, SELECT, BACK }
+enum class NawflixCue { TAB, SELECT, BACK }
 
 enum class ProjectorStep { SEARCHING, WAITING_FOR_APPROVAL, SENDING }
 

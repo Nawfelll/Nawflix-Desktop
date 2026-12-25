@@ -5,6 +5,8 @@ import com.nuvio.app.core.ui.NativeNavigationTab
 enum class AppScreenTab {
     Home,
     Search,
+    /** The computer only: elsewhere it is part of the search. */
+    Discover,
     Library,
     Playlists,
     Settings,
@@ -18,7 +20,7 @@ enum class AppScreenTab {
 
 internal fun AppScreenTab.toNativeNavigationTab(): NativeNavigationTab = when (this) {
     AppScreenTab.Home -> NativeNavigationTab.Home
-    AppScreenTab.Search -> NativeNavigationTab.Search
+    AppScreenTab.Search, AppScreenTab.Discover -> NativeNavigationTab.Search
     AppScreenTab.Library, AppScreenTab.Playlists -> NativeNavigationTab.Library
     AppScreenTab.Settings -> NativeNavigationTab.Settings
 }

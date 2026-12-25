@@ -1,5 +1,11 @@
 package com.nuvio.app
 
+import nuvio.composeapp.generated.resources.compose_search_discover_title
+import androidx.compose.material.icons.rounded.Explore
+import com.nuvio.app.nawflix.Glass
+import androidx.compose.animation.core.spring
+import com.nuvio.app.nawflix.rememberGlassBackdrop
+import com.nuvio.app.nawflix.glassSource
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -118,6 +124,7 @@ internal fun MainTabsDestination(
         val navBarStyleSetting by remember { ThemeSettingsRepository.navBarStyle }.collectAsStateWithLifecycle()
         val homeCatalogSettingsUiState by remember { HomeCatalogSettingsRepository.uiState }.collectAsStateWithLifecycle()
 
+        val sidebarBackdrop = rememberGlassBackdrop()
         val sidebarHoverSource = remember { MutableInteractionSource() }
         val isSidebarHovered by sidebarHoverSource.collectIsHoveredAsState()
         var isProfileStackVisible by remember { mutableStateOf(false) }
@@ -130,7 +137,7 @@ internal fun MainTabsDestination(
 
         val animatedSidebarWidth by animateDpAsState(
             targetValue = if (isSidebarExpanded) DesktopSidebarExpandedWidth else DesktopSidebarCollapsedWidth,
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            animationSpec = if (Glass.on) spring(dampingRatio = .72f, stiffness = 420f) else tween(durationMillis = 200, easing = FastOutSlowInEasing),
             label = "desktop_sidebar_width",
         )
 
@@ -155,6 +162,16 @@ internal fun MainTabsDestination(
                 drawable = Res.drawable.sidebar_search,
                 label = stringResource(Res.string.compose_nav_search),
             ),
+            if (Glass.on) {
+                FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Discover,
+                    onClick = { onTabSelected(AppScreenTab.Discover) },
+                    icon = Icons.Rounded.Explore,
+                    label = stringResource(Res.string.compose_search_discover_title),
+                )
+            } else {
+                null
+            },
             FloatingNavigationItem(
                 selected = selectedTab == AppScreenTab.Library,
                 onClick = { onTabSelected(AppScreenTab.Library) },
@@ -260,25 +277,47 @@ internal fun MainTabsDestination(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (requiresNavBarHaze) Modifier.hazeSource(state = navBarHazeState) else Modifier)
+                            .then(if (useDesktopSidebar) Modifier.glassSource(sidebarBackdrop, contentStartPadding) else Modifier)
                             .then(if (shouldAttachNestedScroll) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
                             .padding(innerPadding)
                             .padding(start = contentStartPadding),
                     )
                 }
 
+                com.nuvio.app.nawflix.XmasSnow()
+                if (selectedTab == AppScreenTab.Home) com.nuvio.app.nawflix.XmasGarland(Modifier.align(Alignment.TopCenter))
+
                 if (useDesktopSidebar) {
-                    DesktopHoverSidebar(
-                        selectedTab = selectedTab,
-                        onTabSelected = onTabSelected,
-                        onProfileSelected = onProfileSelected,
-                        onAddProfileRequested = onAddProfileRequested,
-                        sidebarExpanded = isSidebarExpanded,
-                        sidebarWidth = animatedSidebarWidth,
-                        hoverSource = sidebarHoverSource,
-                        profileStackVisible = isProfileStackVisible,
-                        onProfileStackVisibleChange = { isProfileStackVisible = it },
-                        modifier = Modifier.align(Alignment.CenterStart),
-                    )
+                    if (Glass.on) {
+                        DesktopHoverSidebar(
+                            selectedTab = selectedTab,
+                            onTabSelected = onTabSelected,
+                            onProfileSelected = onProfileSelected,
+                            onAddProfileRequested = onAddProfileRequested,
+                            onWatchPartyClick = tabActions.onWatchPartySettingsClick,
+                            sidebarExpanded = isSidebarExpanded,
+                            sidebarWidth = animatedSidebarWidth,
+                            hoverSource = sidebarHoverSource,
+                            profileStackVisible = isProfileStackVisible,
+                            onProfileStackVisibleChange = { isProfileStackVisible = it },
+                            modifier = Modifier.align(Alignment.CenterStart),
+                            backdrop = sidebarBackdrop,
+                        )
+                    } else {
+                        OldDesktopSidebar(
+                            selectedTab = selectedTab,
+                            onTabSelected = onTabSelected,
+                            onProfileSelected = onProfileSelected,
+                            onAddProfileRequested = onAddProfileRequested,
+                            onWatchPartyClick = tabActions.onWatchPartySettingsClick,
+                            sidebarExpanded = isSidebarExpanded,
+                            sidebarWidth = animatedSidebarWidth,
+                            hoverSource = sidebarHoverSource,
+                            profileStackVisible = isProfileStackVisible,
+                            onProfileStackVisibleChange = { isProfileStackVisible = it },
+                            modifier = Modifier.align(Alignment.CenterStart),
+                        )
+                    }
                 }
 
                 if (useFloatingTopBar) {

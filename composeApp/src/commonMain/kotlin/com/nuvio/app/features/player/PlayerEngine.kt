@@ -242,6 +242,8 @@ data class PlayerControlsState(
     val openingTitle: String = "",
     val openingMessage: String? = null,
     val openingProgress: Float? = null,
+    /** When the launch began, on the clock of the machine. 0 for the opening of the old interface. */
+    val openingStartedAtMs: Long = 0L,
     val skipPromptVisible: Boolean = false,
     val skipPromptLabel: String = "Skip",
     val skipPromptStartMs: Long = 0L,

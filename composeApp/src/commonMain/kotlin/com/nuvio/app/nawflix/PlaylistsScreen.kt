@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
@@ -157,10 +158,14 @@ private fun PlaylistCard(playlist: Playlist, titles: List<PlaylistItem>, onOpen:
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Column(
-        Modifier.hoverable(source).clickable(interactionSource = null, indication = null) {
-            Nawflix.platform.play(NawflixCue.SELECT)
-            onOpen(playlist.id)
-        },
+        Modifier
+            .softSurface(24.dp, Color.White.copy(alpha = if (hovered) .09f else .035f))
+            .hoverable(source)
+            .clickable(interactionSource = null, indication = null) {
+                Nawflix.platform.play(NawflixCue.SELECT)
+                onOpen(playlist.id)
+            }
+            .then(if (Glass.on) Modifier.padding(12.dp) else Modifier),
     ) {
         Box(
             Modifier
@@ -223,6 +228,9 @@ private fun Detail(
     var choosingSeasons by remember { mutableStateOf(false) }
     val series = playlist.items.filter { !it.isPlaylist && !it.isMovie }
     val playable = remember(playlists, playlist.id) { playlists.titlesOf(playlist.id).isNotEmpty() }
+    var extras by remember(playlist.id) { mutableStateOf(emptyList<MetaPreview>()) }
+    // Loaded when the playlist opens: adding or refusing a title only removes its card.
+    LaunchedEffect(playlist.id, playable) { extras = if (playable) PlaylistExtras.suggest(playlist.id) else emptyList() }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(150.dp),
         modifier = Modifier.fillMaxSize(),
@@ -262,6 +270,11 @@ private fun Detail(
                     if (series.isNotEmpty()) {
                         NawflixButton("Changer les saisons", { choosingSeasons = true }, icon = Icons.Rounded.Checklist)
                     }
+                    NawflixButton(
+                        if (playlist.discovery) "Découverte : oui" else "Découverte : non",
+                        { PlaylistRepository.setDiscovery(playlist.id, !playlist.discovery) },
+                        icon = Icons.Rounded.AutoAwesome,
+                    )
                     NawflixButton("Ajouter", { adding = true }, icon = Icons.Rounded.Add)
                     NawflixButton("Renommer", { renaming = true }, icon = Icons.Rounded.Edit)
                     NawflixButton("Supprimer", { deleting = true }, icon = Icons.Rounded.Delete)
@@ -277,6 +290,29 @@ private fun Detail(
                 },
                 onRemove = { PlaylistRepository.toggle(playlist.id, item) },
             )
+        }
+        if (extras.isNotEmpty()) {
+            item(key = "extras-title", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.padding(top = 28.dp)) {
+                    Text("Petits plus", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Clique sur + pour l'ajouter à la playlist, sur × si ce n'est pas pour toi.", color = Muted, fontSize = 13.sp)
+                }
+            }
+            items(extras, key = { "extra-" + it.type + ":" + it.id }) { preview ->
+                val item = preview.toPlaylistItem()
+                TitleCard(
+                    item = item,
+                    onOpen = { onTitleClick?.invoke(preview) },
+                    onRemove = {
+                        extras = extras - preview
+                        PlaylistExtras.refuse(item.key)
+                    },
+                    onAdd = {
+                        extras = extras - preview
+                        PlaylistRepository.toggle(playlist.id, item)
+                    },
+                )
+            }
         }
     }
 
@@ -304,7 +340,7 @@ private fun Detail(
 }
 
 @Composable
-private fun TitleCard(item: PlaylistItem, onOpen: () -> Unit, onRemove: () -> Unit) {
+private fun TitleCard(item: PlaylistItem, onOpen: () -> Unit, onRemove: () -> Unit, onAdd: (() -> Unit)? = null) {
     val palette = MaterialTheme.themePalette
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
@@ -337,6 +373,15 @@ private fun TitleCard(item: PlaylistItem, onOpen: () -> Unit, onRemove: () -> Un
                     onClick = onRemove,
                 )
             }
+            if (onAdd != null) {
+                RoundIcon(
+                    Icons.Rounded.Add,
+                    "Ajouter ${item.name}",
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    size = 36.dp,
+                    onClick = onAdd,
+                )
+            }
         }
         Text(
             item.name,
@@ -363,8 +408,9 @@ private fun RoundIcon(
     Box(
         modifier
             .size(size)
+            .then(if (quiet) Modifier.softSurface(size / 2, PaleGlass) else Modifier)
             .clip(CircleShape)
-            .background(if (quiet) Color.White.copy(alpha = .12f) else palette.secondary)
+            .background(if (!quiet) palette.secondary else if (Glass.on) Color.Transparent else Color.White.copy(alpha = .12f))
             .clickable {
                 Nawflix.platform.play(cue)
                 onClick()

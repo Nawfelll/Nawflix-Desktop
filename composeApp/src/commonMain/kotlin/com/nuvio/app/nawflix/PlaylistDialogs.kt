@@ -94,9 +94,16 @@ internal fun Panel(
         Column(
             Modifier
                 .width(width)
-                .clip(PanelShape)
-                .background(palette.backgroundElevated)
-                .border(1.dp, Color.White.copy(alpha = .08f), PanelShape)
+                .then(
+                    if (Glass.on) {
+                        Modifier.softSurface(26.dp, DeepGlass)
+                    } else {
+                        Modifier
+                            .clip(PanelShape)
+                            .background(palette.backgroundElevated)
+                            .border(1.dp, Color.White.copy(alpha = .08f), PanelShape)
+                    },
+                )
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

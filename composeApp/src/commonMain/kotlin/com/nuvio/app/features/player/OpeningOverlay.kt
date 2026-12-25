@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.FilmLaunch
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -67,6 +69,13 @@ internal fun OpeningOverlay(
     message: String? = null,
     progress: Float? = null,
 ) {
+    if (Glass.on) {
+        Box(modifier.fillMaxSize()) {
+            FilmLaunch(artwork, logo, title, message, progress)
+            OpeningBackButton(onBack, horizontalSafePadding, Modifier.align(Alignment.TopEnd))
+        }
+        return
+    }
     val contentAlpha by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),
@@ -117,19 +126,7 @@ internal fun OpeningOverlay(
             )
         }
 
-        NuvioBackButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(LocalVerticalBarPadding.current)
-                .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                .padding(top = 20.dp, start = horizontalSafePadding, end = horizontalSafePadding + 20.dp),
-            containerColor = Color.Black.copy(alpha = 0.3f),
-            contentColor = Color.White,
-            buttonSize = 44.dp,
-            iconSize = 24.dp,
-            contentDescription = stringResource(Res.string.compose_player_close),
-        )
+        OpeningBackButton(onBack, horizontalSafePadding, Modifier.align(Alignment.TopEnd))
 
         val targetProgress = progress?.coerceIn(0f, 1f)
         val animatedProgress by animateFloatAsState(
@@ -272,3 +269,17 @@ internal fun OpeningOverlay(
         }
     }
 }
+
+@Composable
+private fun OpeningBackButton(onBack: () -> Unit, horizontalSafePadding: Dp, modifier: Modifier) = NuvioBackButton(
+    onClick = onBack,
+    modifier = modifier
+        .padding(LocalVerticalBarPadding.current)
+        .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
+        .padding(top = 20.dp, start = horizontalSafePadding, end = horizontalSafePadding + 20.dp),
+    containerColor = Color.Black.copy(alpha = 0.3f),
+    contentColor = Color.White,
+    buttonSize = 44.dp,
+    iconSize = 24.dp,
+    contentDescription = stringResource(Res.string.compose_player_close),
+)

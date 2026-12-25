@@ -1,5 +1,10 @@
 package com.nuvio.app.features.details
 
+import com.nuvio.app.nawflix.FilmPageShapes
+import com.nuvio.app.nawflix.FilmOpeningPicture
+import com.nuvio.app.nawflix.FilmOpening
+import com.nuvio.app.nawflix.LocalGlassBackdrop
+import com.nuvio.app.nawflix.glassSource
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -492,11 +497,26 @@ fun MetaDetailsScreen(
                 )
                 .background(MaterialTheme.colorScheme.background),
         ) {
+            var openingPictureShown by remember(type, id) { mutableStateOf(FilmOpening.enabled) }
+            if (openingPictureShown) {
+                FilmOpeningPicture(type, id)
+                LaunchedEffect(displayedMeta != null) {
+                    // Kept under the page until it has faded in over it.
+                    if (displayedMeta != null) {
+                        delay(900)
+                        openingPictureShown = false
+                    }
+                }
+            }
             when {
             displayedMeta == null && uiState.isLoading -> {
-                NuvioLoadingIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                if (FilmOpening.enabled) {
+                    FilmPageShapes()
+                } else {
+                    NuvioLoadingIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
             }
 
             displayedMeta == null && uiState.errorMessage != null -> {
@@ -1187,6 +1207,8 @@ fun MetaDetailsScreen(
                             .fillMaxSize()
                             .detailsContentReveal(metaScreenSettingsUiState.posterTransitionEnabled),
                     ) {
+                        val glassBackdrop = com.nuvio.app.nawflix.rememberGlassBackdrop()
+                        Box(Modifier.fillMaxSize().glassSource(glassBackdrop)) {
                         if (useTabletLayout) {
                             TabletDetailBackdrop(
                                 meta = meta,
@@ -1311,6 +1333,7 @@ fun MetaDetailsScreen(
                                     .background(scrolledBackgroundColor),
                             )
                         }
+                        }
                         LazyColumn(
                             state = listState,
                             modifier = Modifier
@@ -1323,7 +1346,9 @@ fun MetaDetailsScreen(
                                     key = "detail-desktop-hero",
                                     contentType = "detail-hero",
                                 ) {
+                                    androidx.compose.runtime.CompositionLocalProvider(LocalGlassBackdrop provides glassBackdrop) {
                                     DesktopDetailHero(
+                                        onSagaClick = com.nuvio.app.nawflix.rememberSagaOpener(meta.id, meta.imdbId, onOpenMeta),
                                         meta = meta,
                                         showOverallRatings = metaScreenSettingsUiState.showOverallRatings,
                                         isMdbListActive = mdbListSettings.isActive,
@@ -1349,6 +1374,7 @@ fun MetaDetailsScreen(
                                         onSaveLongClick = openLibraryListPicker,
                                         onCorrected = onCorrected,
                                     )
+                                    }
                                 }
                                 configuredMetaSectionItems(
                                     settings = metaScreenSettingsUiState.copy(
@@ -2621,7 +2647,9 @@ private fun ConfiguredMetaSections(
     fun RenderSection(key: MetaScreenSectionKey, showHeader: Boolean = true) {
         when (key) {
             MetaScreenSectionKey.ACTIONS -> {
+                val openSaga = com.nuvio.app.nawflix.rememberSagaOpener(meta.id, meta.imdbId, onOpenMeta)
                 DetailActions(
+                    onSagaClick = openSaga,
                     playLabel = playButtonLabel,
                     playEnabled = isPrimaryPlayEnabled,
                     isSaved = isSaved,
@@ -2687,6 +2715,7 @@ private fun ConfiguredMetaSections(
             }
             MetaScreenSectionKey.EPISODES -> {
                 if (hasEpisodes) {
+                    if (com.nuvio.app.isDesktop) com.nuvio.app.nawflix.SeasonDownloadButton(meta)
                     DetailSeriesContent(
                         meta = meta,
                         showHeader = showHeader,

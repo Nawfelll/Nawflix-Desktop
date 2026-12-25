@@ -1,5 +1,10 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import com.nuvio.app.nawflix.Nawflix
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.isDesktop
@@ -282,7 +287,7 @@ fun SettingsScreen(
                 .takeIf { it.isEnabledByPolicy() }
                 ?: SettingsPage.Root
         }
-        val previousPage = page.previousPage()
+        val previousPage = page.menuParent()
 
         fun openPage(targetPage: SettingsPage) {
             if (!targetPage.isEnabledByPolicy()) return
@@ -360,7 +365,7 @@ fun SettingsScreen(
         ScreenActivityEffect(rootActionRequests, rootActionsEnabled, page) { active ->
             if (!active || !rootActionsEnabled) return@ScreenActivityEffect
             rootActionRequests.collect {
-                val pageToOpen = page.previousPage()
+                val pageToOpen = page.menuParent()
                 if (pageToOpen != null) {
                     navigateBack()
                 } else {
@@ -615,7 +620,7 @@ private fun MobileSettingsScreen(
         ) {
             if (showInternalHeader) {
                 stickyHeader {
-                    val previousPage = page.previousPage()
+                    val previousPage = page.menuParent()
                     NuvioScreenHeader(
                         title = stringResource(page.titleRes),
                         topPadding = topChromePadding,
@@ -747,14 +752,16 @@ private fun MobileSettingsScreen(
                     isTablet = false,
                     uiState = posterCardStyleUiState,
                 )
-                SettingsPage.ContentDiscovery -> contentDiscoveryContent(
-                    isTablet = false,
-                    showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                    onAddonsClick = onAddonsClick,
-                    onPluginsClick = onPluginsClick,
-                    onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
-                    onDisksClick = { onPageChange(SettingsPage.Disks) },
-                )
+                SettingsPage.ContentDiscovery -> {
+                    contentDiscoveryContent(
+                        isTablet = false,
+                        showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
+                        onAddonsClick = onAddonsClick,
+                        onPluginsClick = onPluginsClick,
+                        onMediaServersClick = { onPageChange(SettingsPage.MediaServers) },
+                        onDisksClick = { onPageChange(SettingsPage.Disks) },
+                    )
+                }
                 SettingsPage.Disks -> item { Nawflix.platform.DiskSettings(isTablet = false) }
                 SettingsPage.Addons -> addonsSettingsContent()
                 SettingsPage.MediaServers -> mediaServersSettingsContent(
@@ -899,34 +906,45 @@ private fun TabletSettingsScreen(
     onWatchPartyClick: () -> Unit = {},
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
-    val activeCategory = settingsCategoryForName(selectedCategory)
+    val activeCategory = settingsCategoryForName(selectedCategory).takeIf { it in menuCategories } ?: SettingsCategory.System
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topOffset = topChromePadding ?: (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
 
     LaunchedEffect(page) {
         if (page.opensInlineOnTablet) {
-            selectedCategory = page.category.name
+            selectedCategory = page.menuCategory.name
         }
     }
 
     fun openInlinePage(page: SettingsPage) {
-        selectedCategory = page.category.name
+        selectedCategory = page.menuCategory.name
         onPageChange(page)
     }
 
     val saveableStateHolder = rememberSaveableStateHolder()
 
     Row(modifier = Modifier.fillMaxSize()) {
+        // In glass, the list of categories floats: as tall as what it holds, level with the page.
         Surface(
-            modifier = Modifier
-                .width(280.dp)
-                .fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
+            modifier = if (Glass.on) {
+                Modifier
+                    .padding(start = 18.dp, top = (topOffset - 26.dp).coerceAtLeast(16.dp))
+                    .width(262.dp)
+            } else {
+                Modifier
+                    .width(280.dp)
+                    .fillMaxSize()
+            },
+            color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.surface,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topOffset),
+                modifier = if (Glass.on) {
+                    Modifier.verticalScroll(rememberScrollState()).padding(top = 22.dp, bottom = 14.dp)
+                } else {
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = topOffset)
+                },
             ) {
                 Text(
                     text = stringResource(Res.string.compose_settings_page_root),
@@ -934,16 +952,16 @@ private fun TabletSettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = if (Glass.on) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (!Glass.on) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
+                menuCategories.forEach { category ->
                     SettingsSidebarItem(
-                        label = stringResource(category.labelRes),
+                        label = stringResource(category.menuLabelRes),
                         icon = category.icon,
                         selected = category == activeCategory,
                         onClick = {
@@ -1022,11 +1040,11 @@ private fun TabletSettingsScreen(
                 ) {
                     if (showInternalHeader) {
                         item {
-                            val previousPage = page.previousPage()
+                            val previousPage = page.menuParent()
                             TabletPageHeader(
                                 title = if (page == SettingsPage.Root) {
                                     if (settingsSearchQuery.isBlank()) {
-                                        stringResource(activeCategory.labelRes)
+                                        stringResource(activeCategory.menuLabelRes)
                                     } else {
                                         stringResource(Res.string.compose_settings_page_root)
                                     }
@@ -1160,14 +1178,17 @@ private fun TabletSettingsScreen(
                             isTablet = true,
                             uiState = posterCardStyleUiState,
                         )
-                        SettingsPage.ContentDiscovery -> contentDiscoveryContent(
-                            isTablet = true,
-                            showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                            onAddonsClick = { openInlinePage(SettingsPage.Addons) },
-                            onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
-                            onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
-                            onDisksClick = { openInlinePage(SettingsPage.Disks) },
-                        )
+                        SettingsPage.ContentDiscovery -> {
+                            contentDiscoveryContent(
+                                isTablet = true,
+                                showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
+                                onAddonsClick = { openInlinePage(SettingsPage.Addons) },
+                                onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
+                                onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
+                                onDisksClick = { openInlinePage(SettingsPage.Disks) },
+                            )
+                            item { com.nuvio.app.nawflix.CinemaTrailersSetting() }
+                        }
                         SettingsPage.Disks -> item { Nawflix.platform.DiskSettings(isTablet = true) }
                         SettingsPage.Addons -> addonsSettingsContent()
                         SettingsPage.MediaServers -> mediaServersSettingsContent(

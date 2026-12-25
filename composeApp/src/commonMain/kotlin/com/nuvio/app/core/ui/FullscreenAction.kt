@@ -1,5 +1,8 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.nuvio.app.nawflix.ButtonName
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,12 +60,15 @@ internal fun FullscreenActionButton(
         },
     )
 
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(buttonSize)
             .clip(CircleShape)
             .background(containerColor)
             .clickable(
+                interactionSource = source,
+                indication = LocalIndication.current,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = ::toggleFullscreenAction,
@@ -77,6 +83,7 @@ internal fun FullscreenActionButton(
             tint = contentColor.copy(alpha = if (enabled) 1f else 0.38f),
             modifier = Modifier.size(iconSize),
         )
+        ButtonName(label, source)
     }
 }
 

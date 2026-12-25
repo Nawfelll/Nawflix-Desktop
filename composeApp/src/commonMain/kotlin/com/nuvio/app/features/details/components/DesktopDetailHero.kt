@@ -1,5 +1,8 @@
 package com.nuvio.app.features.details.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import com.nuvio.app.nawflix.ButtonName
+import com.nuvio.app.nawflix.Glass
 import com.nuvio.app.nawflix.toPlaylistItem
 import com.nuvio.app.nawflix.fitsPlaylist
 import com.nuvio.app.nawflix.Nawflix
@@ -227,6 +230,7 @@ fun DesktopDetailHero(
     onSaveClick: () -> Unit,
     onSaveLongClick: (() -> Unit)?,
     onCorrected: (MetaPreview) -> Unit,
+    onSagaClick: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val space = NuvioTokens.Space
@@ -331,7 +335,8 @@ fun DesktopDetailHero(
                 )
             }
             DetailActionButtons(
-                modifier = Modifier.widthIn(max = 520.dp),
+                modifier = if (onSagaClick == null) Modifier.widthIn(max = 520.dp) else Modifier,
+                onSagaClick = onSagaClick,
                 playLabel = if (isPrimaryPlayEnabled) playButtonLabel else stringResource(Res.string.playback_unavailable),
                 playEnabled = isPrimaryPlayEnabled,
                 pinnedAction = shuffleAction?.takeIf { shuffleEnabled },
@@ -384,8 +389,10 @@ fun DesktopDetailHero(
         }
 
         if (heroTrailerSourceUrl != null) {
+            val sound = remember { MutableInteractionSource() }
             Surface(
                 onClick = onHeroTrailerMuteToggle,
+                interactionSource = sound,
                 enabled = heroTrailerReady,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -395,9 +402,10 @@ fun DesktopDetailHero(
                         end = actionHorizontalInset + if (isFullscreenActionSupported) 60.dp else 0.dp,
                     )
                     .size(48.dp)
-                    .graphicsLayer { alpha = trailerAlpha },
+                    .graphicsLayer { alpha = trailerAlpha }
+                    .glassDisc(true, 48.dp),
                 shape = CircleShape,
-                color = colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                color = if (Glass.on) Color.Transparent else colorScheme.surfaceVariant.copy(alpha = 0.82f),
                 contentColor = colorScheme.onSurface,
             ) {
                 Box(
@@ -413,6 +421,7 @@ fun DesktopDetailHero(
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
                     )
+                    ButtonName(if (heroTrailerMuted) "Mettre le son" else "Couper le son", sound)
                 }
             }
         }
@@ -422,10 +431,11 @@ fun DesktopDetailHero(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(top = space.s32, end = actionHorizontalInset),
+                    .padding(top = space.s32, end = actionHorizontalInset)
+                    .glassDisc(true, 48.dp),
                 buttonSize = 48.dp,
                 iconSize = 24.dp,
-                containerColor = colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                containerColor = if (Glass.on) Color.Transparent else colorScheme.surfaceVariant.copy(alpha = 0.82f),
                 contentColor = colorScheme.onSurface,
             )
         }

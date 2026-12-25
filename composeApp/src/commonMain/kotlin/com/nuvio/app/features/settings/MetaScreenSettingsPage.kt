@@ -150,7 +150,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                         )
                     }
                 }
-                if (supportsPosterNavigationMotion) {
+                if (supportsPosterNavigationMotion && !isDesktop) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_meta_poster_transition),

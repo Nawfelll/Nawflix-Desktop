@@ -1133,6 +1133,10 @@ public:
         mpvApi().command(mpv, command);
     }
 
+    void setAudioFilter(const std::string &filter) {
+        setStringProperty("af", filter);
+    }
+
     void setSpeed(double speed) {
         std::lock_guard<std::mutex> lock(mpvMutex);
         if (!mpv) return;
@@ -2903,6 +2907,12 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_subtitleTracksJson(JNIEnv *env, jobject, jlong handle) {
     auto player = playerFromHandle(handle);
     return newJavaStringUtf8(env, player ? player->subtitleTracksJson() : "[]");
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setAudioFilter(JNIEnv *env, jobject, jlong handle, jstring filter) {
+    auto player = playerFromHandle(handle);
+    if (player) player->setAudioFilter(jstringToUtf8(env, filter));
 }
 
 extern "C" JNIEXPORT void JNICALL

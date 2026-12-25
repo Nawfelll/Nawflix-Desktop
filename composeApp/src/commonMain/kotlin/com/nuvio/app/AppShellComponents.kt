@@ -1,5 +1,20 @@
 package com.nuvio.app
 
+import nuvio.composeapp.generated.resources.compose_search_discover_title
+import androidx.compose.material.icons.rounded.Explore
+import com.nuvio.app.nawflix.soft
+import com.nuvio.app.nawflix.Glass
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.nuvio.app.nawflix.liquidTouch
+import com.nuvio.app.nawflix.GlassBackdrop
+import com.nuvio.app.nawflix.liquidGlass
+import androidx.compose.material.icons.rounded.Groups
 import com.nuvio.app.nawflix.PlaylistsScreen
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.animation.AnimatedVisibility
@@ -115,16 +130,16 @@ import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
-internal val DesktopSidebarCollapsedWidth = 68.dp
-internal val DesktopSidebarExpandedWidth = 192.dp
+internal val DesktopSidebarCollapsedWidth: Dp get() = if (Glass.on) 78.dp else 68.dp
+internal val DesktopSidebarExpandedWidth: Dp get() = if (Glass.on) 208.dp else 192.dp
 private val DesktopSidebarExpandedContentWidth = 156.dp
-private val DesktopSidebarItemHeight = 56.dp
+private val DesktopSidebarInset = 10.dp
+private val DesktopSidebarRadius = 29.dp
+private val DesktopSidebarBubbleInset = 5.dp
+private val DesktopSidebarItemHeight = 52.dp
 private val DesktopSidebarIconSlotSize = 38.dp
 private val DesktopSidebarIconSize = NuvioTokens.Icon.lg
-private val DesktopSidebarProfileStackRowHeight = 44.dp
-private val DesktopSidebarProfileStackRowGap = 4.dp
 private val DesktopSidebarProfileStackTopGap = 6.dp
-private val DesktopSidebarProfileStackNavGap = 12.dp
 
 @Composable
 internal fun rememberGuardedPopBackStack(
@@ -174,6 +189,7 @@ internal data class AppTabActions(
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
+    val onDiscoverClick: (() -> Unit)? = null,
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
@@ -252,6 +268,7 @@ internal fun AppTabHost(
                         continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
+                        onDiscoverClick = actions.onDiscoverClick,
                     )
                 }
             }
@@ -265,6 +282,16 @@ internal fun AppTabHost(
                     onPosterLongClick = actions.onPosterLongClick,
                     searchFocusRequestCount = state.searchFocusRequestCount,
                     scrollToTopRequests = requests.searchScrollToTopRequests,
+                )
+            }
+
+            AppScreenTab.Discover -> {
+                SearchScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    topChromePadding = state.topChromePadding,
+                    onPosterClick = actions.onPosterClick,
+                    onPosterLongClick = actions.onPosterLongClick,
+                    discoverOnly = true,
                 )
             }
 
@@ -733,69 +760,52 @@ internal fun DesktopHoverSidebar(
     onTabSelected: (AppScreenTab) -> Unit,
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
+    onWatchPartyClick: () -> Unit = {},
     sidebarExpanded: Boolean = false,
     sidebarWidth: Dp = DesktopSidebarCollapsedWidth,
     hoverSource: MutableInteractionSource = remember { MutableInteractionSource() },
     profileStackVisible: Boolean = false,
     onProfileStackVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
+    backdrop: GlassBackdrop? = null,
 ) {
     val tokens = MaterialTheme.nuvio
-    val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
     val activeProfile = profileState.activeProfile
-    val profiles = profileState.profiles
     val activeProfileName = activeProfile?.name ?: stringResource(Res.string.compose_nav_profile)
-    val profileTopPadding = statusBarPadding + 18.dp
     fun selectTab(tab: AppScreenTab) {
         onProfileStackVisibleChange(false)
         onTabSelected(tab)
     }
 
-    Surface(
+    // A capsule floating beside the page: only as tall as what it holds.
+    Box(
         modifier = modifier
-            .width(sidebarWidth)
-            .fillMaxHeight()
+            .padding(start = DesktopSidebarInset, top = 16.dp, bottom = 16.dp)
+            .width(sidebarWidth - DesktopSidebarInset * 2)
+            .zIndex(NuvioTokens.Z.navigation)
             .hoverable(hoverSource)
-            .zIndex(NuvioTokens.Z.navigation),
-        color = tokens.colors.background,
-        contentColor = tokens.colors.textPrimary,
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val profileStackRows = profiles.size + if (profiles.size < MAX_PROFILES) 1 else 0
-            val profileStackHeight = if (profileStackRows > 0) {
-                DesktopSidebarProfileStackRowHeight * profileStackRows +
-                    DesktopSidebarProfileStackRowGap * (profileStackRows - 1)
-            } else {
-                0.dp
-            }
-            val profileStackTop = profileTopPadding + DesktopSidebarItemHeight + DesktopSidebarProfileStackTopGap
-            val minNavTop = if (profileStackVisible) {
-                profileStackTop + profileStackHeight + DesktopSidebarProfileStackNavGap
-            } else {
-                0.dp
-            }
-            val navColumnHeight = DesktopSidebarItemHeight * AppScreenTab.entries.size
-            val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
-            val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
-            val navColumnOffset = (minNavTop - centeredNavTop)
-                .coerceIn(0.dp, availableNavOffset)
-            val animatedNavColumnOffset by animateDpAsState(
-                targetValue = navColumnOffset,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                label = "desktop_sidebar_nav_offset",
+            .liquidGlass(
+                radius = DesktopSidebarRadius,
+                backdrop = backdrop,
+                base = tokens.colors.background,
             )
-
+            .clip(RoundedCornerShape(DesktopSidebarRadius)),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = profileTopPadding)
                     .fillMaxWidth()
                     .height(DesktopSidebarItemHeight)
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .padding(horizontal = DesktopSidebarBubbleInset, vertical = 3.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -810,95 +820,153 @@ internal fun DesktopHoverSidebar(
                     expanded = sidebarExpanded,
                 )
             }
-
-            if (profileStackVisible) {
+            AnimatedVisibility(profileStackVisible) {
                 SidebarProfileSwitcherStack(
                     onProfileSelected = onProfileSelected,
                     onAddProfileRequested = onAddProfileRequested,
                     onDismissRequest = { onProfileStackVisibleChange(false) },
                     modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = profileStackTop)
-                        .width(DesktopSidebarExpandedContentWidth)
-                        .zIndex(NuvioTokens.Z.sheet),
+                        .padding(top = DesktopSidebarProfileStackTopGap)
+                        .width(DesktopSidebarExpandedContentWidth),
                 )
             }
+            Box(
+                Modifier
+                    .padding(horizontal = 16.dp, vertical = 7.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color.White.copy(alpha = .12f)),
+            )
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = animatedNavColumnOffset)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                DesktopSidebarItem(
-                    label = stringResource(Res.string.compose_nav_home),
-                    selected = selectedTab == AppScreenTab.Home,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Home) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.Filled.Home,
-                        contentDescription = stringResource(Res.string.compose_nav_home),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    label = stringResource(Res.string.compose_nav_search),
-                    selected = selectedTab == AppScreenTab.Search,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Search) },
-                ) { color ->
-                    Icon(
-                        painter = painterResource(Res.drawable.sidebar_search),
-                        contentDescription = stringResource(Res.string.compose_nav_search),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    label = stringResource(Res.string.compose_nav_library),
-                    selected = selectedTab == AppScreenTab.Library,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Library) },
-                ) { color ->
-                    Icon(
-                        painter = painterResource(Res.drawable.sidebar_library),
-                        contentDescription = stringResource(Res.string.compose_nav_library),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    label = "Playlists",
-                    selected = selectedTab == AppScreenTab.Playlists,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Playlists) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        contentDescription = "Playlists",
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
-                }
-                DesktopSidebarItem(
-                    label = stringResource(Res.string.compose_settings_page_root),
-                    selected = selectedTab == AppScreenTab.Settings,
-                    expanded = sidebarExpanded,
-                    onClick = { selectTab(AppScreenTab.Settings) },
-                ) { color ->
-                    Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = stringResource(Res.string.compose_settings_page_root),
-                        modifier = Modifier.size(DesktopSidebarIconSize),
-                        tint = color,
-                    )
+            Box {
+                DesktopSidebarBubble(selectedTab)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    DesktopSidebarItem(
+                        label = stringResource(Res.string.compose_nav_home),
+                        selected = selectedTab == AppScreenTab.Home,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Home) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Filled.Home,
+                            contentDescription = stringResource(Res.string.compose_nav_home),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = stringResource(Res.string.compose_nav_search),
+                        selected = selectedTab == AppScreenTab.Search,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Search) },
+                    ) { color ->
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_search),
+                            contentDescription = stringResource(Res.string.compose_nav_search),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = stringResource(Res.string.compose_search_discover_title),
+                        selected = selectedTab == AppScreenTab.Discover,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Discover) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Rounded.Explore,
+                            contentDescription = stringResource(Res.string.compose_search_discover_title),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = stringResource(Res.string.compose_nav_library),
+                        selected = selectedTab == AppScreenTab.Library,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Library) },
+                    ) { color ->
+                        Icon(
+                            painter = painterResource(Res.drawable.sidebar_library),
+                            contentDescription = stringResource(Res.string.compose_nav_library),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = "Playlists",
+                        selected = selectedTab == AppScreenTab.Playlists,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Playlists) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            contentDescription = "Playlists",
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = "Watch Party",
+                        selected = false,
+                        expanded = sidebarExpanded,
+                        onClick = onWatchPartyClick,
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Rounded.Groups,
+                            contentDescription = "Watch Party",
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
+                    DesktopSidebarItem(
+                        label = stringResource(Res.string.compose_settings_page_root),
+                        selected = selectedTab == AppScreenTab.Settings,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Settings) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = stringResource(Res.string.compose_settings_page_root),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
                 }
             }
         }
+        }
     }
+}
+
+/** The drop of colour behind the open page. It stretches as it slides from one entry to the next. */
+@Composable
+private fun DesktopSidebarBubble(selectedTab: AppScreenTab) {
+    val accent = MaterialTheme.nuvio.colors.accent
+    val row = when (selectedTab) {
+        AppScreenTab.Home -> 0
+        AppScreenTab.Search -> 1
+        AppScreenTab.Discover -> 2
+        AppScreenTab.Library -> 3
+        AppScreenTab.Playlists -> 4
+        AppScreenTab.Settings -> 6
+    }
+    // The end that leads arrives first; the other one catches up.
+    var previous by remember { mutableStateOf(row) }
+    val goingDown = row >= previous
+    LaunchedEffect(row) { previous = row }
+    val lead = spring<Dp>(dampingRatio = .78f, stiffness = 620f)
+    val follow = spring<Dp>(dampingRatio = .82f, stiffness = 210f)
+    val top by animateDpAsState(DesktopSidebarItemHeight * row, if (goingDown) follow else lead, label = "bubble_top")
+    val bottom by animateDpAsState(DesktopSidebarItemHeight * (row + 1), if (goingDown) lead else follow, label = "bubble_bottom")
+    Box(
+        Modifier
+            .padding(horizontal = DesktopSidebarBubbleInset)
+            .offset(y = top + 3.dp)
+            .fillMaxWidth()
+            .height((bottom - top - 6.dp).coerceAtLeast(20.dp))
+            .liquidGlass(radius = 24.dp, tint = accent.copy(alpha = .86f), shadow = .16f),
+    )
 }
 
 @Composable
@@ -918,7 +986,7 @@ private fun DesktopSidebarProfileTrigger(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 9.dp),
+                .padding(start = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -934,15 +1002,15 @@ private fun DesktopSidebarProfileTrigger(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(animationSpec = tween(160)) + expandHorizontally(
+                enter = fadeIn(soft()) + expandHorizontally(
                     expandFrom = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    animationSpec = soft(),
                 ),
                 exit = shrinkHorizontally(
                     shrinkTowards = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    animationSpec = soft(),
                 ) + fadeOut(
-                    animationSpec = tween(80, delayMillis = 120),
+                    animationSpec = soft(120, delayMillis = 100),
                 ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -970,47 +1038,44 @@ private fun DesktopSidebarItem(
     icon: @Composable (Color) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
-    val iconColor = if (selected) tokens.colors.onAccent else contentColor
+    val contentColor = if (selected) tokens.colors.onAccent else Color.White.copy(alpha = .82f)
+    val iconColor = contentColor
 
-    Surface(
-        onClick = onClick,
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    val haze by animateFloatAsState(if (hovered && !selected) .12f else 0f, soft(), label = "sidebar_hover")
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(DesktopSidebarItemHeight)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        color = Color.Transparent,
-        shape = RoundedCornerShape(16.dp),
+            .padding(horizontal = DesktopSidebarBubbleInset, vertical = 3.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White.copy(alpha = haze))
+            .clickable(source, indication = null, role = Role.Button, onClick = onClick),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 9.dp),
+                .padding(start = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                modifier = Modifier.size(DesktopSidebarIconSlotSize),
-                color = if (selected) tokens.colors.accent else Color.Transparent,
-                shape = RoundedCornerShape(14.dp),
+            Box(
+                modifier = Modifier.size(DesktopSidebarIconSlotSize).liquidTouch(source),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    icon(iconColor)
-                }
+                icon(iconColor)
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = fadeIn(animationSpec = tween(160)) + expandHorizontally(
+                enter = fadeIn(soft()) + expandHorizontally(
                     expandFrom = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    animationSpec = soft(),
                 ),
                 exit = shrinkHorizontally(
                     shrinkTowards = Alignment.Start,
-                    animationSpec = tween(200, easing = FastOutSlowInEasing),
+                    animationSpec = soft(),
                 ) + fadeOut(
-                    animationSpec = tween(80, delayMillis = 120),
+                    animationSpec = soft(120, delayMillis = 100),
                 ),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

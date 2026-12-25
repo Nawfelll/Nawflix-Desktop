@@ -1,5 +1,8 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +103,7 @@ fun SearchScreen(
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
+    discoverOnly: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
     var isSearchFocused by remember { mutableStateOf(false) }
@@ -253,6 +257,7 @@ fun SearchScreen(
             homeSectionHorizontalPaddingForWidth(maxWidth.value)
         }
         val headerTitle = when {
+            discoverOnly -> stringResource(Res.string.compose_search_discover_title)
             query.isNotBlank() -> stringResource(Res.string.compose_nav_search)
             discoverInFocus -> stringResource(Res.string.compose_search_discover_title)
             else -> stringResource(Res.string.compose_nav_search)
@@ -281,7 +286,7 @@ fun SearchScreen(
                         topPadding = topChromePadding,
                     )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    if (!discoverOnly) androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
                         NuvioInputField(
                             value = query,
                             onValueChange = {
@@ -290,6 +295,7 @@ fun SearchScreen(
                             },
                             placeholder = stringResource(Res.string.compose_search_placeholder),
                             shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                            radius = if (Glass.on) NuvioTokens.Radius.xl else NuvioTokens.Radius.compactCard,
                             modifier = Modifier
                                 .focusRequester(focusRequester)
                                 .onFocusChanged {
@@ -329,6 +335,7 @@ fun SearchScreen(
             }
                 discoverContent(
                     state = discoverUiState,
+                    titled = !discoverOnly,
                     isSourceLoading = addonManifestsLoading,
                     columns = discoverColumns,
                     networkCondition = networkStatusUiState.condition,
@@ -525,11 +532,12 @@ private fun SearchRecentRow(
             .fillMaxWidth()
             .clickable(onClick = onSearchPress)
             .padding(vertical = 2.dp)
+            .softSurface(16.dp)
             .background(
-                color = MaterialTheme.colorScheme.background,
+                color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.background,
                 shape = RoundedCornerShape(16.dp),
             )
-            .padding(start = 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = if (Glass.on) 16.dp else 2.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

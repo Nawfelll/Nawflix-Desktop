@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -63,6 +64,7 @@ import nuvio.composeapp.generated.resources.compose_settings_page_supporters_con
 import nuvio.composeapp.generated.resources.compose_settings_page_tmdb_enrichment
 import nuvio.composeapp.generated.resources.compose_settings_page_trakt
 import nuvio.composeapp.generated.resources.compose_settings_page_tracking
+import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.settings_account
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -76,6 +78,7 @@ internal enum class SettingsCategory(
     Watch(Res.string.settings_group_watch, Icons.Rounded.PlayArrow),
     Services(Res.string.settings_group_services, Icons.Default.Link),
     System(Res.string.settings_group_system, Icons.Rounded.Settings),
+    Letterboxd(Res.string.settings_group_letterboxd, Icons.Default.Movie),
 }
 
 internal enum class SettingsPage(
@@ -274,6 +277,47 @@ internal val SettingsPage.opensInlineOnTablet: Boolean
     get() = parentPage != null
 
 internal fun SettingsPage.previousPage(): SettingsPage? = parentPage
+
+/** Picture, sound, subtitles and what comes next: the only player settings on the front page of the PC. */
+internal val everydayPlaybackPages = listOf(
+    SettingsPage.PlaybackVideo,
+    SettingsPage.PlaybackAudio,
+    SettingsPage.PlaybackSubtitles,
+    SettingsPage.PlaybackUpNext,
+    SettingsPage.PlaybackSkipSegments,
+)
+
+/** Where a page sits in the menu. On the PC, everything technical is gathered under "Avancé". */
+internal val SettingsPage.menuCategory: SettingsCategory
+    get() = when {
+        !isDesktop || this == SettingsPage.Root || this == SettingsPage.Appearance || this in everydayPlaybackPages -> category
+        category == SettingsCategory.You -> category
+        else -> SettingsCategory.System
+    }
+
+internal val SettingsCategory.menuLabelRes: StringResource
+    get() = when {
+        isDesktop && this == SettingsCategory.Watch -> Res.string.settings_group_picture_sound
+        isDesktop && this == SettingsCategory.System -> Res.string.settings_group_advanced
+        else -> labelRes
+    }
+
+internal val menuCategories: List<SettingsCategory>
+    get() = if (isDesktop) {
+        listOf(
+            SettingsCategory.You,
+            SettingsCategory.Look,
+            SettingsCategory.Watch,
+            SettingsCategory.Letterboxd,
+            SettingsCategory.System,
+        )
+    } else {
+        SettingsCategory.entries
+    }
+
+/** The page "back" leads to: the everyday player pages open straight from the front page on the PC. */
+internal fun SettingsPage.menuParent(): SettingsPage? =
+    if (isDesktop && this in everydayPlaybackPages) SettingsPage.Root else previousPage()
 
 internal fun settingsCategoryForName(name: String): SettingsCategory = when (name) {
     "Account" -> SettingsCategory.You

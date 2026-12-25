@@ -1,5 +1,8 @@
 package com.nuvio.app.features.library
 
+import androidx.compose.ui.graphics.Color
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -896,11 +899,12 @@ private fun LibraryChip(
     val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier
+            .softSurface(18.dp, if (selected) colorScheme.primary.copy(alpha = .26f) else Color.White.copy(alpha = .045f))
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
-        border = if (selected) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
+        color = if (Glass.on) Color.Transparent else if (selected) colorScheme.primaryContainer else colorScheme.surfaceContainerLow,
+        border = if (selected && !Glass.on) BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.45f)) else null,
     ) {
         Text(
             text = label,
@@ -931,9 +935,10 @@ private fun CloudLibraryRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
+            .softSurface(18.dp)
             .clickable(enabled = playableCount > 0, onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = if (Glass.on) RoundedCornerShape(18.dp) else MaterialTheme.shapes.medium,
+        color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -1004,9 +1009,10 @@ private fun CloudLibraryFilePicker(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .softSurface(18.dp),
+        shape = if (Glass.on) RoundedCornerShape(18.dp) else MaterialTheme.shapes.medium,
+        color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -1210,9 +1216,10 @@ private fun CloudLibrarySkeletonRow(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .softSurface(18.dp),
+        shape = if (Glass.on) RoundedCornerShape(18.dp) else MaterialTheme.shapes.medium,
+        color = if (Glass.on) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier

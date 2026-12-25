@@ -79,6 +79,8 @@ internal object NativePlayerBridge {
     external fun seekTo(handle: Long, positionMs: Long)
     external fun seekBy(handle: Long, offsetMs: Long)
     external fun setSpeed(handle: Long, speed: Float)
+    /** Windows only: an empty filter removes every audio filter. */
+    external fun setAudioFilter(handle: Long, filter: String)
     external fun adjustVolume(handle: Long, delta: Float)
     external fun setVolume(handle: Long, level: Float)
     external fun volume(handle: Long): Float

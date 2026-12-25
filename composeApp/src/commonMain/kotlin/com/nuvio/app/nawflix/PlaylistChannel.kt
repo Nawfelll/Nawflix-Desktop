@@ -2,6 +2,7 @@ package com.nuvio.app.nawflix
 
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watchprogress.WatchProgressClock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,8 @@ data class ChannelPick(
     val episode: Int?,
     val episodeName: String?,
     val thumbnail: String?,
+    /** A title the playlist did not hold, played in discovery mode. */
+    val discovery: Boolean = false,
 ) {
     val episodeKey: String
         get() = if (episode == null) PlaylistDraw.MOVIE_KEY else PlaylistDraw.episodeKey(season, episode)
@@ -34,6 +37,7 @@ object PlaylistChannel {
         @Volatile var pick: ChannelPick? = null
         @Volatile var recorded = false
         @Volatile var failures = 0
+        @Volatile var sinceDiscovery = 0
 
         /** Episodes given up for this session only: they could not play, or were left with nothing else to show. */
         @Volatile private var passed: Map<String, Set<String>> = emptyMap()
@@ -47,6 +51,10 @@ object PlaylistChannel {
 
     private const val META_TIMEOUT_MS = 15_000L
     private const val MAX_FAILURES = 5
+    private const val DISCOVERY_EVERY = 4
+
+    /** Replaced by tests. */
+    internal var readExtras: suspend (String) -> List<MetaPreview> = { PlaylistExtras.suggest(it) }
 
     @Volatile
     private var session: Session? = null
@@ -95,6 +103,10 @@ object PlaylistChannel {
         val pick = current.pick ?: return
         if (current.recorded) return
         current.recorded = true
+        // A discovery watched to the end stays in the playlist.
+        if (pick.discovery && PlaylistRepository.playlists.value.titlesOf(current.playlistId).none { it.key == pick.title.key }) {
+            PlaylistRepository.toggle(current.playlistId, pick.title)
+        }
         PlaylistRepository.recordWatched(pick.title.key, pick.episodeKey, WatchProgressClock.nowEpochMs())
         if (current.inOrder && pick.episode != null) moveOn(pick)
     }
@@ -107,7 +119,8 @@ object PlaylistChannel {
         val current = session ?: return
         val pick = current.pick ?: return
         if (current.recorded) return
-        if (current.inOrder && pick.episode != null) moveOn(pick)
+        if (pick.discovery) PlaylistExtras.refuse(pick.title.key)
+        else if (current.inOrder && pick.episode != null) moveOn(pick)
         else PlaylistRepository.recordWatched(pick.title.key, pick.episodeKey, WatchProgressClock.nowEpochMs())
     }
 
@@ -131,6 +144,17 @@ object PlaylistChannel {
         // left before the end of its episode: it comes back later.
         val asideKey = last?.takeIf { it.episode == null || (current.inOrder && !current.recorded) }?.title?.key
         val (aside, others) = PlaylistRepository.playlists.value.titlesOf(current.playlistId).partition { it.key == asideKey }
+        val discovery = PlaylistRepository.playlists.value.any { it.id == current.playlistId && it.discovery }
+        if (discovery && current.sinceDiscovery >= DISCOVERY_EVERY) {
+            val found = discover(current)
+            if (session !== current) return@withContext null
+            if (found != null) {
+                current.sinceDiscovery = 0
+                current.recorded = false
+                current.pick = found
+                return@withContext found
+            }
+        }
         for (titles in listOf(others, aside)) {
             if (titles === aside && last != null && !current.recorded) current.pass(last)
             val candidates = titles.toMutableList()
@@ -139,6 +163,7 @@ object PlaylistChannel {
                 val pick = meta(title)?.let { pickFrom(current, title, it, history[title.key].orEmpty(), now) }
                 if (session !== current) return@withContext null
                 if (pick != null) {
+                    current.sinceDiscovery++
                     current.recorded = false
                     current.pick = pick
                     return@withContext pick
@@ -147,6 +172,21 @@ object PlaylistChannel {
             }
         }
         null
+    }
+
+    /** A new title, from its beginning: the film, or the first episode of the series. */
+    private suspend fun discover(current: Session): ChannelPick? {
+        for (preview in readExtras(current.playlistId).shuffled().take(3)) {
+            val title = preview.toPlaylistItem()
+            if (current.passedOf(title.key).isNotEmpty()) continue
+            val meta = meta(title) ?: continue
+            if (title.isMovie) {
+                return ChannelPick(title, meta, meta.defaultVideoId ?: meta.id, null, null, null, null, discovery = true)
+            }
+            val first = PlaylistDraw.nextInOrder(meta.videos, emptyList(), null) ?: continue
+            return ChannelPick(title, meta, first.id, first.season, first.episode, first.title, first.thumbnail, discovery = true)
+        }
+        return null
     }
 
     private fun pickFrom(
@@ -176,7 +216,7 @@ object PlaylistChannel {
         }
     }
 
-    private suspend fun meta(title: PlaylistItem): MetaDetails? = withTimeoutOrNull(META_TIMEOUT_MS) {
+    internal suspend fun meta(title: PlaylistItem): MetaDetails? = withTimeoutOrNull(META_TIMEOUT_MS) {
         try {
             readMeta(title)
         } catch (error: CancellationException) {

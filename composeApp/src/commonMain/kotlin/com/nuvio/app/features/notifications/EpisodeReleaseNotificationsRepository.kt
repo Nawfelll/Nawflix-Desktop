@@ -263,7 +263,8 @@ object EpisodeReleaseNotificationsRepository {
         }
 
         _uiState.value = EpisodeReleaseNotificationsUiState(
-            isEnabled = stored?.enabled ?: false,
+            // On a computer the alerts are on until turned off.
+            isEnabled = stored?.enabled ?: com.nuvio.app.isDesktop,
             permissionGranted = false,
             scheduledCount = 0,
             testTargetTitle = null,

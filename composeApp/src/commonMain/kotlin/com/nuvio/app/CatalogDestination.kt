@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.nawflix.FilmOpening
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ internal object CatalogLaunchStore {
 internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
     val collection = ServerCatalog.collectionTarget(meta)
     if (collection == null) {
+        FilmOpening.remember(meta)
         navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name))
         return
     }

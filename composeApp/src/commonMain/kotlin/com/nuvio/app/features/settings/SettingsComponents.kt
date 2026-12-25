@@ -1,5 +1,9 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.nawflix.liquidGlass
+import androidx.compose.ui.draw.clip
+import com.nuvio.app.nawflix.softSurface
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -77,10 +81,10 @@ private fun SettingsCard(
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = tokens.colors.surface,
+        modifier = modifier.fillMaxWidth().softSurface(NuvioTokens.Radius.card),
+        color = if (Glass.on) Color.Transparent else tokens.colors.surface,
         shape = tokens.shapes.card,
-        border = BorderStroke(
+        border = if (Glass.on) null else BorderStroke(
             tokens.borders.hairline,
             tokens.colors.borderSubtle,
         ),
@@ -165,14 +169,21 @@ internal fun SettingsSidebarItem(
     val tokens = MaterialTheme.nuvio
     val primary = tokens.colors.accent
     val background = if (selected) primary.copy(alpha = tokens.opacity.hover) else Color.Transparent
-    val iconChip = if (selected) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
+    val iconChip = if (selected && !Glass.on) primary.copy(alpha = tokens.opacity.selected) else Color.Transparent
     val contentColor = if (selected) tokens.colors.textPrimary else tokens.colors.textMuted
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = tokens.spacing.listGap, vertical = NuvioTokens.Space.s2)
-            .background(background, RoundedCornerShape(NuvioTokens.Space.s10))
+            .then(
+                when {
+                    !Glass.on -> Modifier.background(background, RoundedCornerShape(NuvioTokens.Space.s10))
+                    selected -> Modifier.liquidGlass(18.dp, tint = primary.copy(alpha = .16f), shadow = 0f, light = .5f)
+                    else -> Modifier
+                },
+            )
+            .clip(RoundedCornerShape(if (Glass.on) 18.dp else NuvioTokens.Space.s10))
             .clickable(onClick = onClick)
             .padding(horizontal = tokens.spacing.screenHorizontal, vertical = tokens.spacing.listGap),
         verticalAlignment = Alignment.CenterVertically,

@@ -1,5 +1,8 @@
 package com.nuvio.app.features.collection
 
+import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.nawflix.Glass
+import com.nuvio.app.nawflix.MoreComing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
@@ -570,14 +573,18 @@ private fun PaginationLoadingFooter() {
             .padding(vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        NuvioLoadingIndicator(
-            modifier = Modifier.size(28.dp),
-        )
+        MoreComing(28.dp)
     }
 }
 
 @Composable
 private fun LoadingIndicator() {
+    if (Glass.on) {
+        Column(Modifier.fillMaxSize().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            repeat(3) { HomeSkeletonRow() }
+        }
+        return
+    }
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,

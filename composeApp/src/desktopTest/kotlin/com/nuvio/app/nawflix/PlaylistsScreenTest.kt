@@ -205,7 +205,7 @@ class PlaylistsScreenTest {
     @Test
     fun aPlaylistOfOneSeriesStillZapsForward() = runBlocking {
         PlaylistChannel.readMeta = { series(it, 1 to 5) }
-        val id = PlaylistRepository.create("Seul", simpsons)
+        val id = PlaylistRepository.create("Seul", PlaylistItem("alone", "series", "Seule"))
         assertEquals(1, PlaylistChannel.start(id, inOrder = true)?.episode)
         assertEquals(2, PlaylistChannel.next()?.episode)
         assertEquals(3, PlaylistChannel.next()?.episode)

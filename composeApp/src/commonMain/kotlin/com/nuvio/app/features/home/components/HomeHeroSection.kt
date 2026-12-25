@@ -1,5 +1,15 @@
 package com.nuvio.app.features.home.components
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.painter.Painter
+import com.nuvio.app.nawflix.filmGround
+import com.nuvio.app.nawflix.FollowFilm
+import com.nuvio.app.nawflix.LocalFilmTint
+import com.nuvio.app.nawflix.rememberGlassBackdrop
+import com.nuvio.app.nawflix.liquidGlass
+import com.nuvio.app.nawflix.glassSource
+import com.nuvio.app.nawflix.Glass
 import androidx.compose.animation.animateContentSize
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.foundation.background
@@ -261,6 +271,7 @@ private fun HeroBackgroundLayers(
     stretchPx: () -> Float,
     includePagerNeighbors: Boolean,
     desktopFrame: Boolean = false,
+    onPicture: (page: Int, Painter) -> Unit = { _, _ -> },
 ) {
     val layerPages = rememberHeroLayerPages(
         pagerState = pagerState,
@@ -317,6 +328,7 @@ private fun HeroBackgroundLayers(
             },
             contentScale = ContentScale.Crop,
             desktopImageScaling = NuvioDesktopImageScaling.Disabled,
+            onSuccess = { state -> onPicture(page % items.size, state.painter) },
         )
     }
 }
@@ -568,12 +580,17 @@ private fun DesktopHomeHeroFrame(
     val opacity = NuvioTokens.Opacity
     val space = NuvioTokens.Space
     val backgroundColor = colorScheme.background
+    val tint = LocalFilmTint.current
+    val pictures = remember(items) { mutableStateMapOf<Int, Painter>() }
+    FollowFilm(pictures[pagerState.currentPage % items.size])
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(backgroundColor),
+            .filmGround(tint, backgroundColor),
     ) {
+        val glassBackdrop = rememberGlassBackdrop()
+        Box(Modifier.fillMaxSize().glassSource(glassBackdrop)) {
         HeroBackgroundLayers(
             items = items,
             pagerState = pagerState,
@@ -584,6 +601,7 @@ private fun DesktopHomeHeroFrame(
             stretchPx = stretchPx,
             includePagerNeighbors = includePagerNeighbors,
             desktopFrame = true,
+            onPicture = { index, painter -> pictures[index] = painter },
         )
 
         Box(
@@ -607,9 +625,10 @@ private fun DesktopHomeHeroFrame(
                 .background(
                     Brush.horizontalGradient(
                         colorStops = arrayOf(
-                            0.00f to backgroundColor.copy(alpha = 0.96f),
-                            0.08f to backgroundColor.copy(alpha = 0.90f),
-                            0.16f to backgroundColor.copy(alpha = 0.76f),
+                            // Lighter at the very edge: the glass menu needs some picture behind it.
+                            0.00f to backgroundColor.copy(alpha = if (Glass.on) 0.40f else 0.96f),
+                            0.08f to backgroundColor.copy(alpha = if (Glass.on) 0.62f else 0.90f),
+                            0.16f to backgroundColor.copy(alpha = if (Glass.on) 0.66f else 0.76f),
                             0.26f to backgroundColor.copy(alpha = 0.54f),
                             0.36f to backgroundColor.copy(alpha = 0.30f),
                             0.46f to backgroundColor.copy(alpha = 0.12f),
@@ -624,15 +643,13 @@ private fun DesktopHomeHeroFrame(
                 .fillMaxWidth()
                 .height(layout.bottomFadeHeight)
                 .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0f),
-                            backgroundColor,
-                        ),
-                    ),
-                ),
+                .drawBehind {
+                    val ground = tint?.color ?: backgroundColor
+                    drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground)))
+                },
         )
+
+        }
 
         Box(
             modifier = Modifier
@@ -670,10 +687,17 @@ private fun DesktopHomeHeroFrame(
                         .padding(
                             top = space.s32,
                             end = contentHorizontalPadding,
+                        )
+                        .then(
+                            if (Glass.on) {
+                                Modifier.liquidGlass(24.dp, glassBackdrop, Color.White.copy(alpha = .12f), shadow = .28f)
+                            } else {
+                                Modifier
+                            },
                         ),
                     buttonSize = 48.dp,
                     iconSize = 24.dp,
-                    containerColor = colorScheme.surfaceVariant.copy(alpha = 0.82f),
+                    containerColor = if (Glass.on) Color.Transparent else colorScheme.surfaceVariant.copy(alpha = 0.82f),
                     contentColor = colorScheme.onSurface,
                 )
             }
@@ -687,6 +711,15 @@ private fun DesktopHomeHeroFrame(
                     .padding(
                         end = contentHorizontalPadding,
                         bottom = space.s40,
+                    )
+                    .then(
+                        if (Glass.on) {
+                            Modifier
+                                .liquidGlass(15.dp, glassBackdrop, Color.White.copy(alpha = .10f), shadow = .2f)
+                                .padding(horizontal = 14.dp, vertical = 11.dp)
+                        } else {
+                            Modifier
+                        },
                     ),
             )
         }

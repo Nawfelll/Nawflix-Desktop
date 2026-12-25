@@ -81,6 +81,10 @@ object PlaylistRepository {
         return id
     }
 
+    fun setDiscovery(id: String, on: Boolean) = edit { all ->
+        all.map { if (it.id == id) it.copy(discovery = on) else it }
+    }
+
     fun rename(id: String, name: String) = edit { all ->
         all.map { playlist ->
             if (playlist.id == id) playlist.copy(name = name.trim())

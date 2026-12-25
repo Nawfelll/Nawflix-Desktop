@@ -64,6 +64,28 @@ object PlayerStreamsRepository {
     private var episodeStreamsJob: Job? = null
     private var episodeStreamsRequestKey: String? = null
 
+    // sources of the episodes of a season being downloaded
+    private val _downloadStreamsState = MutableStateFlow(StreamsUiState())
+    val downloadStreamsState: StateFlow<StreamsUiState> = _downloadStreamsState.asStateFlow()
+    private var downloadStreamsJob: Job? = null
+    private var downloadStreamsRequestKey: String? = null
+
+    fun loadDownloadStreams(type: String, videoId: String, season: Int?, episode: Int?) {
+        fetchStreams(
+            panelName = "download",
+            type = type,
+            videoId = videoId,
+            season = season,
+            episode = episode,
+            forceRefresh = true,
+            stateFlow = _downloadStreamsState,
+            requestKeyHolder = { downloadStreamsRequestKey },
+            setRequestKey = { downloadStreamsRequestKey = it },
+            jobHolder = { downloadStreamsJob },
+            setJob = { downloadStreamsJob = it },
+        )
+    }
+
     fun loadSources(
         type: String,
         videoId: String,

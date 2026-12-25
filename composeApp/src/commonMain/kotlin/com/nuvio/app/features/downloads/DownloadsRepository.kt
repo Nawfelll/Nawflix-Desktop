@@ -126,6 +126,7 @@ object DownloadsRepository {
         episodeTitle: String?,
         episodeThumbnail: String?,
         stream: StreamItem,
+        folder: String? = null,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -145,6 +146,25 @@ object DownloadsRepository {
             episodeNumber = episodeNumber,
         )
 
+        val downloadId = nextDownloadId(now)
+        val suggestedName = buildFileName(
+            title = title,
+            seasonNumber = seasonNumber,
+            episodeNumber = episodeNumber,
+            episodeTitle = episodeTitle,
+            fallbackTitle = stream.streamLabel,
+            sourceUrl = sourceUrl,
+            downloadId = downloadId,
+        )
+        // Asked before anything is removed: cancelling leaves everything as it was.
+        val cleanName = suggestedName.replace("_$downloadId.", ".")
+        val fileName = if (folder != null) {
+            "$folder/$cleanName"
+        } else {
+            com.nuvio.app.nawflix.Nawflix.platform.chooseDownloadFile(cleanName, suggestedName)
+                ?: return DownloadEnqueueResult.Cancelled
+        }
+
         var replacedExisting = false
         val currentItems = _uiState.value.items.toMutableList()
         val existing = currentItems.firstOrNull { it.logicalContentKey == logicalKey }
@@ -155,17 +175,6 @@ object DownloadsRepository {
             DownloadsPlatformDownloader.removePartialFile(existing.fileName)
             currentItems.removeAll { it.id == existing.id }
         }
-
-        val downloadId = nextDownloadId(now)
-        val fileName = buildFileName(
-            title = title,
-            seasonNumber = seasonNumber,
-            episodeNumber = episodeNumber,
-            episodeTitle = episodeTitle,
-            fallbackTitle = stream.streamLabel,
-            sourceUrl = sourceUrl,
-            downloadId = downloadId,
-        )
 
         val item = DownloadItem(
             id = downloadId,
@@ -347,6 +356,15 @@ object DownloadsRepository {
                         totalBytes = totalBytes?.takeIf { it > 0L } ?: current.totalBytes,
                         errorMessage = null,
                         updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                    )
+                }
+                // A whole season says it once, at its end.
+                if (!com.nuvio.app.nawflix.SeasonDownload.running) {
+                    val episode = item.episodeNumber?.let { " S${item.seasonNumber}E$it" }.orEmpty()
+                    com.nuvio.app.nawflix.Nawflix.platform.notify(
+                        "Téléchargement terminé",
+                        item.title + episode,
+                        com.nuvio.app.nawflix.Nawflix.platform.downloadFolder(),
                     )
                 }
             },

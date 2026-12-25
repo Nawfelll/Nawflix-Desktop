@@ -27,6 +27,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +60,9 @@ import com.nuvio.app.features.debrid.DebridProviders
 import com.nuvio.app.isDesktop
 
 internal val LocalStreamHighlight = staticCompositionLocalOf<(StreamItem) -> String?> { { null } }
+
+/** When set, each source that can be saved shows a download button. */
+internal val LocalStreamDownload = staticCompositionLocalOf<((StreamItem) -> Unit)?> { null }
 
 internal data class SharedStream(
     val label: String,
@@ -213,6 +222,14 @@ internal fun StreamCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+
+        val download = LocalStreamDownload.current
+        if (download != null && (stream.playableDirectUrl != null || stream.isAddonDebridCandidate)) {
+            Spacer(modifier = Modifier.width(12.dp))
+            FilledTonalIconButton(onClick = { download(stream) }) {
+                Icon(Icons.Rounded.Download, stringResource(Res.string.streams_download_file))
             }
         }
     }

@@ -26,6 +26,9 @@
     <symbol id="icon-skip-next" viewBox="0 0 24 24">
       <path d="M5 4.9c0-.78.86-1.26 1.53-.84L15 9.36V5a1 1 0 1 1 2 0v14a1 1 0 1 1-2 0v-4.36l-8.47 5.3A1 1 0 0 1 5 19.1V4.9Z"/>
     </symbol>
+    <symbol id="icon-night" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1Z"/>
+    </symbol>
     <symbol id="icon-zap" viewBox="0 0 24 24">
       <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 0 1 4.9 1.69L5.69 16.9A8 8 0 0 1 12 4Zm0 16a8 8 0 0 1-4.9-1.69L18.31 7.1A8 8 0 0 1 12 20Z"/>
     </symbol>
@@ -138,7 +141,7 @@
     <button class="pip-lock-badge" id="pipLockBadge" type="button" aria-label="Unlock player controls" hidden>
       <svg><use href="#icon-lock-open"></use></svg>
     </button>
-    <section class="opening-overlay" id="openingOverlay" aria-label="Opening player" aria-hidden="true">
+    <section class="opening-overlay gentle" id="openingOverlay" aria-label="Opening player" aria-hidden="true">
       <img class="opening-artwork" id="openingArtwork" alt="">
       <div class="opening-scrim"></div>
       <nav class="opening-actions" aria-label="Player actions">
@@ -253,6 +256,7 @@
         <div class="chapter-title" id="chapterTitle" hidden></div>
         <input id="seek" class="scrub" type="range" min="0" max="1000" value="0" aria-label="Seek">
         <div class="chapter-marks" id="chapterMarks" aria-hidden="true"></div>
+        <div class="sleigh-lane" id="sleighLane" aria-hidden="true"><svg class="sleigh" viewBox="0 -5 126 47" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="none" stroke="#7E4F31" stroke-width="2.6" d="M89 27 L84 33 L78 35"/><path fill="none" stroke="#7E4F31" stroke-width="2.6" d="M103 27 L110 31 L114 36"/><path fill="none" stroke="#A46C45" stroke-width="2.8" d="M91 27 L88 35 L82 39"/><path fill="none" stroke="#A46C45" stroke-width="2.8" d="M101 27 L106 34 L112 39"/><path fill="none" stroke="#E3C196" stroke-width="1.5" d="M110 6 Q105 3 105 -2 M107 2 L102 1 M113 5 Q112 0 116 -3 M113 1 L118 0"/><path fill="none" stroke="#A46C45" stroke-width="2.6" d="M85 20 L81 16"/><path fill="#A46C45" d="M84 22 Q85 17 92 17 L101 17 Q104 15 107 8 L114 10 Q112 20 107 26 Q101 30 91 28 Q84 27 84 22 Z"/><path fill="#A46C45" d="M106 9 Q107 4 113 4.5 Q118 5.5 122 9 Q123 12.5 119 13 Q112 14 107 12 Z"/><path fill="#7E4F31" d="M107 7 L102 5.5 L106 10 Z"/><circle fill="#2A1B16" cx="113.5" cy="7.8" r="1.0"/><circle fill="#D9364C" cx="122" cy="10.2" r="2.1"/><path fill="none" stroke="#D9364C" stroke-width="2.4" d="M105.5 13.5 L112 16.5"/><circle fill="#F2C35B" cx="110" cy="18.4" r="1.6"/><path fill="none" stroke="#F2C35B" stroke-width="1.0" d="M54 18 Q78 25 106 15"/><path fill="#B98252" d="M13 25 Q8 8 20 7 Q33 7 30 25 Z"/><path fill="none" stroke="#F2C35B" stroke-width="1.6" d="M15.5 10.5 Q21 13 27 10"/><circle fill="#B98252" cx="20.5" cy="6.6" r="3.4"/><path fill="#D9364C" d="M29 27 Q28 13 38 12.5 Q49 13 49 27 Z"/><path fill="none" stroke="#FFFFFF" stroke-width="2.4" d="M39.5 14 L39.8 25"/><path fill="none" stroke="#D9364C" stroke-width="4.4" d="M41 17.5 L50 19"/><path fill="none" stroke="#FFFFFF" stroke-width="2.2" d="M50 17.2 L49.6 20.8"/><circle fill="#2A1B16" cx="53" cy="19.2" r="2.3"/><circle fill="#F6C9A8" cx="40.5" cy="7.6" r="4.8"/><path fill="#FFFFFF" d="M35.4 7.6 Q35 17 41.5 17.6 Q47.6 17 46 8.6 Q43.5 11 41 10.2 Q38 10.8 35.4 7.6 Z"/><circle fill="#2A1B16" cx="43" cy="6.8" r="0.8"/><circle fill="#E8927C" cx="45.4" cy="8.4" r="1.2"/><path fill="#D9364C" d="M35 5.4 Q36 -2.6 42 -2.2 Q46 -1.6 46.4 5.4 Z"/><path fill="none" stroke="#D9364C" stroke-width="3.2" d="M39.5 -1 Q33 -2 31 4"/><path fill="none" stroke="#FFFFFF" stroke-width="3.0" d="M35.4 4.4 L46 4.4"/><circle fill="#FFFFFF" cx="30.6" cy="5.4" r="2.3"/><path fill="none" stroke="#F2C35B" stroke-width="2.2" d="M18 33 V40 M46 33 V40"/><path fill="none" stroke="#F2C35B" stroke-width="2.4" d="M5 40.2 H58 Q68 40 66 31 Q65 28 62.5 29.5"/><path fill="#D9364C" d="M6 15 Q3 34 20 35 H47 Q60 35 61 18 Q55 24 46 24 H25 Q15 24 13.5 14.5 Q12 9.5 8 11 Q6 12 6 15 Z"/><path fill="#A8213A" d="M6 25 Q8 34 20 35 H47 Q56 35 59.5 26 Q54 30.5 46 30.5 H22 Q11 30.5 6 25 Z"/><path fill="none" stroke="#F2C35B" stroke-width="1.8" d="M8.5 12.5 Q12 11.5 13.5 15 Q15.5 24 25 24 H46 Q55 24 61 18"/></svg></div>
         <div class="time-row">
           <span class="time-pill" id="position">00:00</span>
           <span class="time-pill" id="duration">00:00</span>
@@ -269,6 +273,7 @@
               <svg><use href="#icon-zap"></use></svg><span id="zapButtonLabel">Zap</span>
             </button>
             <button class="action" data-command="resize"><svg><use href="#icon-aspect"></use></svg><span id="resizeLabel">Fit</span></button>
+            <button class="action night-action" id="nightButton" data-command="toggleNight" aria-label="Mode nuit" aria-pressed="false"><svg><use href="#icon-night"></use></svg><span>Nuit</span></button>
             <button class="action" data-command="speed"><svg><use href="#icon-speed"></use></svg><span id="speedLabel">1x</span></button>
             <button class="action" data-command="subtitles"><svg><use href="#icon-subs"></use></svg><span id="subtitlesLabel">Subs</span></button>
             <button class="action" data-command="audio"><svg><use href="#icon-audio"></use></svg><span id="audioLabel">Audio</span></button>
